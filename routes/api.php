@@ -8,6 +8,7 @@ use App\Http\Controllers\SchoolClassController;
 use App\Http\Controllers\TeacherController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\EnrollmentController;
+use App\Http\Controllers\AttendanceController;
 
 // Public routes
 Route::post('/register', [AuthController::class, 'register']);
@@ -33,4 +34,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/students', [StudentController::class, 'store']);
 
     Route::post('/enrollments', [EnrollmentController::class, 'store']);
+    
+    Route::post('/attendance/bulk', [AttendanceController::class, 'store']);
 });
