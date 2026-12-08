@@ -41,4 +41,18 @@ class AssessmentService
             'date' => $data['date'],
         ]);
     }
+
+    /**
+     * Fetch paginated assessments for the authenticated user's school.
+     */
+    public function getForUser(User $authUser): \Illuminate\Contracts\Pagination\LengthAwarePaginator
+    {
+        $query = Assessment::with(['schoolClass', 'subject'])->latest();
+
+        if ($authUser->role !== UserRole::SUPER_ADMIN) {
+            $query->where('school_id', $authUser->school_id);
+        }
+
+        return $query->paginate(10);
+    }
 }

@@ -86,4 +86,19 @@ class FinanceService
 
         return $payment;
     }
+
+    /**
+     * Fetch paginated invoices for the authenticated user's school.
+     */
+    public function getForUser(User $authUser): \Illuminate\Contracts\Pagination\LengthAwarePaginator
+    {
+        // Eager load the student to prevent N+1 queries in the table
+        $query = Invoice::with('student')->latest();
+
+        if ($authUser->role !== UserRole::SUPER_ADMIN) {
+            $query->where('school_id', $authUser->school_id);
+        }
+
+        return $query->paginate(10);
+    }
 }

@@ -10,3 +10,5 @@ Route::livewire('/students', '⚡manage-students')->middleware('auth')->name('st
 Route::livewire('/classes', '⚡manage-classes')->middleware('auth')->name('classes');
 Route::livewire('/enrollments', '⚡manage-enrollments')->middleware('auth')->name('enrollments');
 Route::livewire('/attendance', '⚡manage-attendance')->middleware('auth')->name('attendance');
+Route::livewire('/assessments', '⚡manage-assessments')->middleware('auth')->name('assessments');
+Route::livewire('/invoices', '⚡manage-invoices')->middleware('auth')->name('invoices');
