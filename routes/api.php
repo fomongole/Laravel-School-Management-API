@@ -5,6 +5,9 @@ use App\Http\Controllers\SchoolYearController;
 use App\Http\Controllers\SubjectController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\SchoolClassController;
+use App\Http\Controllers\TeacherController;
+use App\Http\Controllers\StudentController;
+use App\Http\Controllers\EnrollmentController;
 
 // Public routes
 Route::post('/register', [AuthController::class, 'register']);
@@ -24,4 +27,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/classes', [SchoolClassController::class, 'index']);
     Route::post('/classes', [SchoolClassController::class, 'store']);
+
+    Route::post('/teachers', [TeacherController::class, 'store']);
+
+    Route::post('/students', [StudentController::class, 'store']);
+
+    Route::post('/enrollments', [EnrollmentController::class, 'store']);
 });
