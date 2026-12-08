@@ -10,9 +10,10 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens; // <-- ADDED THIS
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 // <-- ADDED 'role' TO FILLABLE
-#[Fillable(['name', 'email', 'password', 'role'])] 
+#[Fillable(['school_id', 'name', 'email', 'password', 'role'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -31,5 +32,11 @@ class User extends Authenticatable
             'password' => 'hashed',
             'role' => UserRole::class, // <-- ADDED THIS ENUM CAST
         ];
+    }
+
+    // Add this to the bottom of the User class:
+    public function school(): BelongsTo
+    {
+        return $this->belongsTo(School::class);
     }
 }
