@@ -12,6 +12,7 @@ use App\Http\Controllers\StudentController;
 use App\Http\Controllers\SubjectController;
 use App\Http\Controllers\TeacherController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\FinanceController;
 
 // Public routes
 Route::post('/register', [AuthController::class, 'register']);
@@ -43,4 +44,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // Phase 5 - Reports
     Route::get('/reports/students/{student}', [ReportController::class, 'studentReport']);
     Route::get('/reports/classes/{class}', [ReportController::class, 'classReport']);
+
+    // Phase 6 - Finance
+    Route::post('/invoices', [FinanceController::class, 'generateInvoice']);
+    Route::post('/invoices/{invoice}/payments', [FinanceController::class, 'recordPayment']);
 });
