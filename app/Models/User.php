@@ -82,4 +82,10 @@ class User extends Authenticatable
     {
         return $this->hasMany(Enrollment::class, 'student_id');
     }
+
+    public function marks(): HasMany
+    {
+        // A user (student) can have many marks across different assessments
+        return $this->hasMany(Mark::class, 'student_id');
+    }
 }
