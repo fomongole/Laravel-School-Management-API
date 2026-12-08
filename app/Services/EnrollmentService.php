@@ -8,6 +8,7 @@ use App\Models\SchoolClass;
 use App\Models\SchoolYear;
 use App\Models\User;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 class EnrollmentService
 {
@@ -57,5 +58,24 @@ class EnrollmentService
                 $field => ["The selected {$field} does not belong to your school."]
             ]);
         }
+    }
+
+
+    /**
+     * Fetch paginated enrollments for the authenticated user's school.
+     */
+    public function getForUser(User $authUser): LengthAwarePaginator
+    {
+        // Eager load relationships to prevent N+1 queries in the UI
+        $query = Enrollment::with(['student', 'schoolClass', 'schoolYear'])->latest();
+
+        // Multi-tenancy filter based on the student's school (or we could use the class's school)
+        if ($authUser->role !== UserRole::SUPER_ADMIN) {
+            $query->whereHas('student', function ($q) use ($authUser) {
+                $q->where('school_id', $authUser->school_id);
+            });
+        }
+
+        return $query->paginate(10);
     }
 }

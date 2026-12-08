@@ -36,4 +36,19 @@ class StudentService
             return $user->load('studentProfile');
         });
     }
+
+        /**
+     * Fetch paginated students for the authenticated user's school.
+     */
+    public function getForUser(User $authUser): \Illuminate\Contracts\Pagination\LengthAwarePaginator
+    {
+        $query = User::where('role', UserRole::STUDENT)->latest();
+
+        // Multi-tenancy check
+        if ($authUser->role !== UserRole::SUPER_ADMIN) {
+            $query->where('school_id', $authUser->school_id);
+        }
+
+        return $query->paginate(10);
+    }
 }

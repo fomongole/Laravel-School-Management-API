@@ -1,0 +1,11 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+
+// Route to our Single File Component
+Route::livewire('/', '⚡login')->name('login');
+Route::livewire('/dashboard', '⚡dashboard')->middleware('auth');
+Route::livewire('/school-years', '⚡manage-school-years')->middleware('auth')->name('school-years');
+Route::livewire('/students', '⚡manage-students')->middleware('auth')->name('students');
+Route::livewire('/classes', '⚡manage-classes')->middleware('auth')->name('classes');
+Route::livewire('/enrollments', '⚡manage-enrollments')->middleware('auth')->name('enrollments');
