@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\InvoiceStatus;
 use App\Enums\UserRole;
+use App\Events\PaymentReceived;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\User;
@@ -16,12 +17,12 @@ class FinanceService
     {
         $student = User::findOrFail($data['student_id']);
 
-        // Security: Ensure student belongs to admin's school
         if ($authUser->role !== UserRole::SUPER_ADMIN && $student->school_id !== $authUser->school_id) {
-            throw ValidationException::withMessages(['student_id' => ['Student does not belong to your school.']]);
+            throw ValidationException::withMessages([
+                'student_id' => ['Student does not belong to your school.']
+            ]);
         }
 
-        // Generate a unique invoice number (e.g., INV-2024-1234)
         $invoiceNo = 'INV-' . now()->format('Y') . '-' . str_pad(Invoice::count() + 1, 4, '0', STR_PAD_LEFT);
 
         return Invoice::create([
@@ -38,7 +39,6 @@ class FinanceService
 
     public function recordPayment(Invoice $invoice, array $data, User $authUser): Payment
     {
-        // Security: Ensure invoice belongs to admin's school
         if ($authUser->role !== UserRole::SUPER_ADMIN && $invoice->school_id !== $authUser->school_id) {
             throw ValidationException::withMessages(['invoice' => ['Invoice does not belong to your school.']]);
         }
@@ -47,8 +47,7 @@ class FinanceService
             throw ValidationException::withMessages(['invoice' => ['This invoice is already fully paid.']]);
         }
 
-        return DB::transaction(function () use ($invoice, $data) {
-            // 1. Record the payment
+        $payment = DB::transaction(function () use ($invoice, $data) {
             $payment = $invoice->payments()->create([
                 'amount' => $data['amount'],
                 'method' => $data['method'],
@@ -56,21 +55,18 @@ class FinanceService
                 'paid_at' => $data['paid_at'] ?? now(),
             ]);
 
-            // 2. Update the Invoice totals
             $newTotalPaid = $invoice->amount_paid + $data['amount'];
 
-            // 3. Prevent overpayment
             if ($newTotalPaid > $invoice->total_amount) {
-                throw ValidationException::withMessages(['amount' => ['Payment exceeds the remaining balance of the invoice.']]);
+                throw ValidationException::withMessages([
+                    'amount' => ['Payment exceeds the remaining balance of the invoice.']
+                ]);
             }
 
-            // 4. Determine the new status
-            $newStatus = InvoiceStatus::PARTIAL;
-            if ($newTotalPaid == $invoice->total_amount) {
-                $newStatus = InvoiceStatus::PAID;
-            }
+            $newStatus = $newTotalPaid == $invoice->total_amount
+                ? InvoiceStatus::PAID
+                : InvoiceStatus::PARTIAL;
 
-            // 5. Save the Invoice
             $invoice->update([
                 'amount_paid' => $newTotalPaid,
                 'status' => $newStatus,
@@ -78,5 +74,16 @@ class FinanceService
 
             return $payment;
         });
+
+        /**
+         * Fire the event AFTER the transaction commits.
+         * Why after? If the transaction fails (e.g., overpayment), we don't want
+         * to announce a payment that never actually happened.
+         *
+         * The listener is queued, so the API response is still instant.
+         */
+        PaymentReceived::dispatch($payment);
+
+        return $payment;
     }
 }
