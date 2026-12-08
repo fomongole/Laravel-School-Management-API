@@ -12,3 +12,4 @@ Route::livewire('/enrollments', '⚡manage-enrollments')->middleware('auth')->na
 Route::livewire('/attendance', '⚡manage-attendance')->middleware('auth')->name('attendance');
 Route::livewire('/assessments', '⚡manage-assessments')->middleware('auth')->name('assessments');
 Route::livewire('/invoices', '⚡manage-invoices')->middleware('auth')->name('invoices');
+Route::livewire('/reports', '⚡manage-reports')->middleware('auth')->name('reports');

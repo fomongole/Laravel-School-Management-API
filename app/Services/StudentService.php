@@ -51,4 +51,44 @@ class StudentService
 
         return $query->paginate(10);
     }
+
+        /**
+     * Update an existing student.
+     */
+    public function update(User $student, array $data, User $authUser): User
+    {
+        if ($authUser->role !== UserRole::SUPER_ADMIN && $student->school_id !== $authUser->school_id) {
+            throw ValidationException::withMessages(['student' => ['Unauthorized.']]);
+        }
+
+        return DB::transaction(function () use ($student, $data) {
+            $student->update([
+                'name' => $data['name'],
+                'email' => $data['email'],
+            ]);
+
+            if ($student->studentProfile) {
+                $student->studentProfile->update([
+                    'admission_no' => $data['admission_no'],
+                    'date_of_birth' => $data['date_of_birth'],
+                    'guardian_name' => $data['guardian_name'],
+                    'guardian_phone' => $data['guardian_phone'],
+                ]);
+            }
+
+            return $student;
+        });
+    }
+
+    /**
+     * Delete a student (cascades to profile & enrollments).
+     */
+    public function delete(User $student, User $authUser): void
+    {
+        if ($authUser->role !== UserRole::SUPER_ADMIN && $student->school_id !== $authUser->school_id) {
+            throw ValidationException::withMessages(['student' => ['Unauthorized.']]);
+        }
+        
+        $student->delete();
+    }
 }
