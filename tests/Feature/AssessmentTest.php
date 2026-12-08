@@ -1,0 +1,87 @@
+<?php
+
+use App\Enums\UserRole;
+use App\Models\School;
+use App\Models\SchoolClass;
+use App\Models\SchoolYear;
+use App\Models\Subject;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+describe('Assessment & Marking API', function () {
+
+    it('allows a teacher to create an assessment and bulk grade students', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $year = SchoolYear::factory()->create(['school_id' => $school->id]);
+        $class = SchoolClass::factory()->create(['school_id' => $school->id, 'school_year_id' => $year->id]);
+        $subject = Subject::factory()->create(['school_id' => $school->id]);
+        
+        $student1 = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
+        $student2 = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
+
+        // 1. Create Assessment
+        $assessmentResponse = $this->actingAs($admin, 'sanctum')->postJson('/api/assessments', [
+            'school_class_id' => $class->id,
+            'subject_id' => $subject->id,
+            'name' => 'Midterm Math',
+            'type' => 'exam',
+            'max_score' => 100,
+            'date' => '2024-06-15',
+        ]);
+
+        $assessmentResponse->assertStatus(201);
+        $assessmentId = $assessmentResponse->json('data.id');
+
+        // 2. Bulk Grade Students
+        $marksResponse = $this->actingAs($admin, 'sanctum')->postJson('/api/marks/bulk', [
+            'assessment_id' => $assessmentId,
+            'marks' => [
+                ['student_id' => $student1->id, 'score' => 85.5],
+                ['student_id' => $student2->id, 'score' => 92.0],
+            ]
+        ]);
+
+        $marksResponse->assertStatus(200);
+
+        $this->assertDatabaseHas('marks', [
+            'assessment_id' => $assessmentId,
+            'student_id' => $student1->id,
+            'score' => 85.50,
+        ]);
+    });
+
+    it('prevents a teacher from giving a score higher than the max score', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $year = SchoolYear::factory()->create(['school_id' => $school->id]);
+        $class = SchoolClass::factory()->create(['school_id' => $school->id, 'school_year_id' => $year->id]);
+        $subject = Subject::factory()->create(['school_id' => $school->id]);
+        $student = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
+
+        $assessmentResponse = $this->actingAs($admin, 'sanctum')->postJson('/api/assessments', [
+            'school_class_id' => $class->id,
+            'subject_id' => $subject->id,
+            'name' => 'Pop Quiz',
+            'type' => 'quiz',
+            'max_score' => 20,
+            'date' => '2024-06-15',
+        ]);
+
+        $assessmentId = $assessmentResponse->json('data.id');
+
+        // Try to give 25 out of 20
+        $response = $this->actingAs($admin, 'sanctum')->postJson('/api/marks/bulk', [
+            'assessment_id' => $assessmentId,
+            'marks' => [
+                ['student_id' => $student->id, 'score' => 25],
+            ]
+        ]);
+
+        // Assert our Service caught it
+        $response->assertStatus(422)
+                 ->assertJsonValidationErrors(['marks']);
+    });
+});
