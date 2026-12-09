@@ -2,14 +2,18 @@
 
 use Illuminate\Support\Facades\Route;
 
-// Route to our Single File Component
-Route::livewire('/', '⚡login')->name('login');
-Route::livewire('/dashboard', '⚡dashboard')->middleware('auth');
-Route::livewire('/school-years', '⚡manage-school-years')->middleware('auth')->name('school-years');
-Route::livewire('/students', '⚡manage-students')->middleware('auth')->name('students');
-Route::livewire('/classes', '⚡manage-classes')->middleware('auth')->name('classes');
-Route::livewire('/enrollments', '⚡manage-enrollments')->middleware('auth')->name('enrollments');
-Route::livewire('/attendance', '⚡manage-attendance')->middleware('auth')->name('attendance');
-Route::livewire('/assessments', '⚡manage-assessments')->middleware('auth')->name('assessments');
-Route::livewire('/invoices', '⚡manage-invoices')->middleware('auth')->name('invoices');
-Route::livewire('/reports', '⚡manage-reports')->middleware('auth')->name('reports');
+// Auth Route
+Route::livewire('/', 'pages::⚡login')->name('login');
+
+// Authenticated Routes
+Route::middleware('auth')->group(function () {
+    Route::livewire('/dashboard', 'pages::⚡dashboard')->name('dashboard');
+    Route::livewire('/school-years', 'pages::⚡manage-school-years')->name('school-years');
+    Route::livewire('/students', 'pages::⚡manage-students')->name('students');
+    Route::livewire('/classes', 'pages::⚡manage-classes')->name('classes');
+    Route::livewire('/enrollments', 'pages::⚡manage-enrollments')->name('enrollments');
+    Route::livewire('/attendance', 'pages::⚡manage-attendance')->name('attendance');
+    Route::livewire('/assessments', 'pages::⚡manage-assessments')->name('assessments');
+    Route::livewire('/invoices', 'pages::⚡manage-invoices')->name('invoices');
+    Route::livewire('/reports', 'pages::⚡manage-reports')->name('reports');
+});
