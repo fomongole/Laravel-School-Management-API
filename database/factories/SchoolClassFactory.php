@@ -10,7 +10,7 @@ class SchoolClassFactory extends Factory
     {
         // e.g., "Form 1A", "Grade 4B"
         return [
-            'name' => 'Form ' . fake()->numberBetween(1, 4) . fake()->randomElement(['A', 'B', 'C']),
+            'name' => 'Form '.fake()->numberBetween(1, 4).fake()->randomElement(['A', 'B', 'C']),
         ];
     }
 }

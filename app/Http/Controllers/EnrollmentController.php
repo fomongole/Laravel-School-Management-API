@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Enrollment\StoreEnrollmentRequest;
@@ -13,10 +15,10 @@ class EnrollmentController extends Controller
     public function store(StoreEnrollmentRequest $request)
     {
         $enrollment = $this->enrollmentService->create($request->validated(), $request->user());
-        
+
         return response()->json([
             'message' => 'Student enrolled successfully',
-            'data' => new EnrollmentResource($enrollment)
+            'data' => new EnrollmentResource($enrollment),
         ], 201);
     }
 }

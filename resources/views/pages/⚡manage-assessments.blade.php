@@ -67,7 +67,12 @@ new #[Layout('layouts.admin')] class extends Component {
 
     public function startGrading($assessmentId)
     {
-        $this->selectedAssessment = Assessment::findOrFail($assessmentId);
+        // Scope the lookup to the tenant: public Livewire methods can be invoked from the client.
+        $query = Assessment::query();
+        if (auth()->user()->role !== UserRole::SUPER_ADMIN) {
+            $query->where('school_id', auth()->user()->school_id);
+        }
+        $this->selectedAssessment = $query->findOrFail($assessmentId);
         
         // Fetch students enrolled in the assessment's class
         $this->students = User::where('role', UserRole::STUDENT)

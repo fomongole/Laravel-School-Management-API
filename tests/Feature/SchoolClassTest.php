@@ -22,15 +22,15 @@ describe('School Class API', function () {
         ]);
 
         $response->assertStatus(201)
-                 ->assertJsonPath('data.name', 'Form 1A')
-                 ->assertJsonPath('data.school_id', $school->id);
+            ->assertJsonPath('data.name', 'Form 1A')
+            ->assertJsonPath('data.school_id', $school->id);
     });
 
     it('prevents an admin from creating a class using another school\'s academic year', function () {
         // Arrange: School A has an admin, School B has a year
         $schoolA = School::factory()->create();
         $adminA = User::factory()->create(['school_id' => $schoolA->id, 'role' => UserRole::ADMIN]);
-        
+
         $schoolB = School::factory()->create();
         $yearB = SchoolYear::factory()->create(['school_id' => $schoolB->id]);
 
@@ -40,9 +40,8 @@ describe('School Class API', function () {
             'name' => 'Form 1A',
         ]);
 
-        // Assert: The Service blocks it
-        $response->assertStatus(422)
-                 ->assertJsonValidationErrors(['school_year_id']);
+        // Assert: blocked and hidden behind a 404 (no cross-tenant existence leak).
+        $response->assertStatus(404);
     });
 
     it('allows an admin to see classes belonging to their school only', function () {
@@ -59,7 +58,7 @@ describe('School Class API', function () {
         $response = $this->actingAs($adminA, 'sanctum')->getJson('/api/classes');
 
         $response->assertStatus(200)
-                 ->assertJsonCount(1, 'data')
-                 ->assertJsonPath('data.0.name', 'Form 1');
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.name', 'Form 1');
     });
 });

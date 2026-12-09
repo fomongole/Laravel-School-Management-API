@@ -1,4 +1,5 @@
 <?php
+
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -12,7 +13,7 @@ return new class extends Migration
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
             $table->foreignId('student_id')->constrained('users')->cascadeOnDelete();
             $table->foreignId('school_year_id')->constrained()->cascadeOnDelete();
-            
+
             $table->string('invoice_no')->unique(); // e.g., "INV-2024-0001"
             $table->decimal('total_amount', 10, 2);
             $table->decimal('amount_paid', 10, 2)->default(0);

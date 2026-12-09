@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id();
             // Link to the School
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
-            
+
             $table->string('name'); // e.g., "2025/2026"
             $table->date('start_date');
             $table->date('end_date');
@@ -20,7 +20,7 @@ return new class extends Migration
             $table->timestamps();
 
             // A school shouldn't have two "2025/2026" years
-            $table->unique(['school_id', 'name']); 
+            $table->unique(['school_id', 'name']);
         });
     }
 

@@ -1,19 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Enums\UserRole;
 use App\Models\SchoolYear;
 use App\Models\User;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
 class SchoolYearService
 {
-
     /**
      * Get school years based on the user's role.
      */
-    public function getForUser(User $user): \Illuminate\Contracts\Pagination\LengthAwarePaginator
+    public function getForUser(User $user): LengthAwarePaginator
     {
         $query = SchoolYear::query()->latest(); // Order by newest first
 
@@ -29,12 +31,12 @@ class SchoolYearService
     {
         return DB::transaction(function () use ($data, $user) {
             // 1. Determine the School ID based on the user's role
-            $schoolId = $user->role === UserRole::SUPER_ADMIN 
-                ? $data['school_id'] 
+            $schoolId = $user->role === UserRole::SUPER_ADMIN
+                ? $data['school_id']
                 : $user->school_id;
 
             // 2. If this year is set to active, deactivate all others for this school
-            if (!empty($data['is_active']) && $data['is_active'] === true) {
+            if (! empty($data['is_active']) && $data['is_active'] === true) {
                 SchoolYear::where('school_id', $schoolId)
                     ->update(['is_active' => false]);
             }

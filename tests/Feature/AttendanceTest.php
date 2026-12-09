@@ -3,6 +3,7 @@
 use App\Enums\AttendanceStatus;
 use App\Enums\UserRole;
 use App\Models\AttendanceRecord;
+use App\Models\Enrollment;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\SchoolYear;
@@ -17,11 +18,15 @@ describe('Attendance API', function () {
         $school = School::factory()->create();
         $year = SchoolYear::factory()->create(['school_id' => $school->id]);
         $class = SchoolClass::factory()->create(['school_id' => $school->id, 'school_year_id' => $year->id]);
-        
+
         $teacher = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::TEACHER]);
-        
+
         $student1 = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
         $student2 = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
+
+        // Attendance is class-scoped: students must be enrolled in the class.
+        Enrollment::create(['student_id' => $student1->id, 'school_class_id' => $class->id, 'school_year_id' => $year->id, 'enrolled_at' => now(), 'status' => 'active']);
+        Enrollment::create(['student_id' => $student2->id, 'school_class_id' => $class->id, 'school_year_id' => $year->id, 'enrolled_at' => now(), 'status' => 'active']);
 
         $payload = [
             'school_class_id' => $class->id,
@@ -29,11 +34,11 @@ describe('Attendance API', function () {
             'records' => [
                 ['student_id' => $student1->id, 'status' => 'present'],
                 ['student_id' => $student2->id, 'status' => 'absent'],
-            ]
+            ],
         ];
 
         $response = $this->actingAs($teacher, 'sanctum')
-                         ->postJson('/api/attendance/bulk', $payload);
+            ->postJson('/api/attendance/bulk', $payload);
 
         $response->assertStatus(200);
 
@@ -45,12 +50,12 @@ describe('Attendance API', function () {
          */
         $this->assertDatabaseHas('attendance_records', [
             'student_id' => $student1->id,
-            'date' => '2024-05-10 00:00:00', 
+            'date' => '2024-05-10 00:00:00',
             'status' => AttendanceStatus::PRESENT->value,
         ]);
         $this->assertDatabaseHas('attendance_records', [
             'student_id' => $student2->id,
-            'date' => '2024-05-10 00:00:00', 
+            'date' => '2024-05-10 00:00:00',
             'status' => AttendanceStatus::ABSENT->value,
         ]);
     });
@@ -62,8 +67,10 @@ describe('Attendance API', function () {
         $teacher = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::TEACHER]);
         $student = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
 
+        Enrollment::create(['student_id' => $student->id, 'school_class_id' => $class->id, 'school_year_id' => $year->id, 'enrolled_at' => now(), 'status' => 'active']);
+
         /**
-         * Pre-create an "absent" record. 
+         * Pre-create an "absent" record.
          * Note: We use the exact datetime string here as well to ensure
          * the subsequent updateOrCreate finds it.
          */
@@ -71,7 +78,7 @@ describe('Attendance API', function () {
             'school_id' => $school->id,
             'school_class_id' => $class->id,
             'student_id' => $student->id,
-            'date' => '2024-05-10 00:00:00', 
+            'date' => '2024-05-10 00:00:00',
             'status' => 'absent',
         ]);
 
@@ -81,7 +88,7 @@ describe('Attendance API', function () {
             'date' => '2024-05-10',
             'records' => [
                 ['student_id' => $student->id, 'status' => 'present'],
-            ]
+            ],
         ];
 
         $this->actingAs($teacher, 'sanctum')->postJson('/api/attendance/bulk', $payload);
@@ -90,7 +97,7 @@ describe('Attendance API', function () {
         $this->assertDatabaseCount('attendance_records', 1);
         $this->assertDatabaseHas('attendance_records', [
             'student_id' => $student->id,
-            'status' => AttendanceStatus::PRESENT->value, 
+            'status' => AttendanceStatus::PRESENT->value,
         ]);
     });
 });

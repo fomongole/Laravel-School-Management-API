@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Enums\UserRole;
@@ -14,11 +16,23 @@ class AuthService
      */
     public function register(array $data): array
     {
+        // Defense in depth: even if validation is bypassed, never allow a privileged role
+        // to be created through public registration.
+        $role = UserRole::from($data['role']);
+        if (in_array($role, [UserRole::ADMIN, UserRole::SUPER_ADMIN], true)) {
+            throw ValidationException::withMessages([
+                'role' => ['This role cannot be self-registered.'],
+            ]);
+        }
+
         $user = User::create([
             'name' => $data['name'],
             'email' => $data['email'],
             'password' => $data['password'], // The Model automatically hashes this via the 'hashed' cast
-            'role' => UserRole::from($data['role']),
+            'role' => $role,
+            // Assigned server-side (not from the request): a self-registered user is not
+            // trusted to pick a tenant. An admin assigns the school afterwards.
+            'school_id' => null,
         ]);
 
         $token = $user->createToken('auth_token')->plainTextToken;

@@ -59,7 +59,12 @@ new #[Layout('layouts.admin')] class extends Component {
 
     public function startPayment($invoiceId)
     {
-        $this->selectedInvoice = Invoice::findOrFail($invoiceId);
+        // Scope the lookup to the tenant: public Livewire methods can be invoked from the client.
+        $query = Invoice::query();
+        if (auth()->user()->role !== UserRole::SUPER_ADMIN) {
+            $query->where('school_id', auth()->user()->school_id);
+        }
+        $this->selectedInvoice = $query->findOrFail($invoiceId);
         // Auto-fill the remaining balance
         $this->payment_amount = $this->selectedInvoice->total_amount - $this->selectedInvoice->amount_paid;
     }

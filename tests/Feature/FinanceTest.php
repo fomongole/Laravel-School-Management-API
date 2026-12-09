@@ -79,4 +79,39 @@ describe('Finance API', function () {
 
         $response->assertStatus(422)->assertJsonValidationErrors(['amount']);
     });
+
+    it('handles decimal cents exactly and rejects further payments once paid', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $year = SchoolYear::factory()->create(['school_id' => $school->id]);
+        $student = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
+
+        $invoice = Invoice::create([
+            'school_id' => $school->id,
+            'student_id' => $student->id,
+            'school_year_id' => $year->id,
+            'invoice_no' => 'INV-CENTS',
+            'total_amount' => 0.30,
+            'amount_paid' => 0,
+            'status' => InvoiceStatus::UNPAID,
+            'due_date' => now()->addMonth(),
+        ]);
+
+        // 0.10 + 0.20 must land exactly on 0.30 (no float drift).
+        $this->actingAs($admin, 'sanctum')->postJson("/api/invoices/{$invoice->id}/payments", [
+            'amount' => 0.10, 'method' => 'cash',
+        ])->assertStatus(201);
+
+        $this->actingAs($admin, 'sanctum')->postJson("/api/invoices/{$invoice->id}/payments", [
+            'amount' => 0.20, 'method' => 'cash',
+        ])->assertStatus(201);
+
+        $invoice->refresh();
+        expect($invoice->status)->toBe(InvoiceStatus::PAID)
+            ->and((string) $invoice->amount_paid)->toBe('0.30');
+
+        $this->actingAs($admin, 'sanctum')->postJson("/api/invoices/{$invoice->id}/payments", [
+            'amount' => 0.01, 'method' => 'cash',
+        ])->assertStatus(422);
+    });
 });

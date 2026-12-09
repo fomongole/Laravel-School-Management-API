@@ -1,9 +1,20 @@
 <?php
 
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 // Auth Route
 Route::livewire('/', 'pages::⚡login')->name('login');
+
+// Session-based logout for the Livewire admin UI. The API uses its own
+// Sanctum token endpoint (`POST /api/logout`), so it is separate from this.
+Route::post('/logout', function () {
+    Auth::logout();
+    request()->session()->invalidate();
+    request()->session()->regenerateToken();
+
+    return redirect()->route('login');
+})->middleware('auth')->name('logout');
 
 // Authenticated Routes
 Route::middleware('auth')->group(function () {

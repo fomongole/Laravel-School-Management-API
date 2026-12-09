@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Notifications;
 
 use App\Models\AttendanceRecord;
@@ -34,7 +36,8 @@ class StudentAbsentNotification extends Notification
             ->subject('Absence Notification')
             ->greeting("Hello {$notifiable->name},")
             ->line("{$this->attendance->student->name} was marked absent on {$this->attendance->date->format('M d, Y')}.")
-            ->line("If this is unexpected, please contact the school.")
-            ->action('View Attendance', url('/api/attendance'));
+            ->line('If this is unexpected, please contact the school.')
+            // Link to the authenticated web UI; the API has no attendance GET route.
+            ->action('View Attendance', url('/attendance'));
     }
 }

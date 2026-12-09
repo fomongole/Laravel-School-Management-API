@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Http\Requests\SchoolClass\StoreSchoolClassRequest;
@@ -14,16 +16,17 @@ class SchoolClassController extends Controller
     public function index(Request $request)
     {
         $classes = $this->schoolClassService->getForUser($request->user());
+
         return SchoolClassResource::collection($classes);
     }
 
     public function store(StoreSchoolClassRequest $request)
     {
         $class = $this->schoolClassService->create($request->validated(), $request->user());
-        
+
         return response()->json([
             'message' => 'Class created successfully',
-            'data' => new SchoolClassResource($class)
+            'data' => new SchoolClassResource($class),
         ], 201);
     }
 }

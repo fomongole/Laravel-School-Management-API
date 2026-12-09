@@ -9,7 +9,8 @@ class SchoolFactory extends Factory
 {
     public function definition(): array
     {
-        $name = fake()->unique()->company() . ' School';
+        $name = fake()->unique()->company().' School';
+
         return [
             'name' => $name,
             'code' => strtoupper(Str::random(4)),

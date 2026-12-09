@@ -22,12 +22,12 @@ describe('Teacher Onboarding API', function () {
         ];
 
         $response = $this->actingAs($admin, 'sanctum')
-                         ->postJson('/api/teachers', $payload);
+            ->postJson('/api/teachers', $payload);
 
         $response->assertStatus(201)
-                 ->assertJsonPath('data.name', 'Jane Teacher')
-                 ->assertJsonPath('data.employee_no', 'EMP-001')
-                 ->assertJsonPath('data.role', UserRole::TEACHER->value);
+            ->assertJsonPath('data.name', 'Jane Teacher')
+            ->assertJsonPath('data.employee_no', 'EMP-001')
+            ->assertJsonPath('data.role', UserRole::TEACHER->value);
 
         // Prove both tables were updated
         $this->assertDatabaseHas('users', [

@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Models\Enrollment;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\SchoolYear;
@@ -18,9 +19,13 @@ describe('Assessment & Marking API', function () {
         $year = SchoolYear::factory()->create(['school_id' => $school->id]);
         $class = SchoolClass::factory()->create(['school_id' => $school->id, 'school_year_id' => $year->id]);
         $subject = Subject::factory()->create(['school_id' => $school->id]);
-        
+
         $student1 = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
         $student2 = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
+
+        // Marks are class-scoped: students must be enrolled in the assessment's class.
+        Enrollment::create(['student_id' => $student1->id, 'school_class_id' => $class->id, 'school_year_id' => $year->id, 'enrolled_at' => now(), 'status' => 'active']);
+        Enrollment::create(['student_id' => $student2->id, 'school_class_id' => $class->id, 'school_year_id' => $year->id, 'enrolled_at' => now(), 'status' => 'active']);
 
         // 1. Create Assessment
         $assessmentResponse = $this->actingAs($admin, 'sanctum')->postJson('/api/assessments', [
@@ -41,7 +46,7 @@ describe('Assessment & Marking API', function () {
             'marks' => [
                 ['student_id' => $student1->id, 'score' => 85.5],
                 ['student_id' => $student2->id, 'score' => 92.0],
-            ]
+            ],
         ]);
 
         $marksResponse->assertStatus(200);
@@ -61,6 +66,8 @@ describe('Assessment & Marking API', function () {
         $subject = Subject::factory()->create(['school_id' => $school->id]);
         $student = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
 
+        Enrollment::create(['student_id' => $student->id, 'school_class_id' => $class->id, 'school_year_id' => $year->id, 'enrolled_at' => now(), 'status' => 'active']);
+
         $assessmentResponse = $this->actingAs($admin, 'sanctum')->postJson('/api/assessments', [
             'school_class_id' => $class->id,
             'subject_id' => $subject->id,
@@ -77,11 +84,11 @@ describe('Assessment & Marking API', function () {
             'assessment_id' => $assessmentId,
             'marks' => [
                 ['student_id' => $student->id, 'score' => 25],
-            ]
+            ],
         ]);
 
         // Assert our Service caught it
         $response->assertStatus(422)
-                 ->assertJsonValidationErrors(['marks']);
+            ->assertJsonValidationErrors(['marks']);
     });
 });

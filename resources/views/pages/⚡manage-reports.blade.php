@@ -14,7 +14,13 @@ new #[Layout('layouts.admin')] class extends Component {
     public function updatedSelectedStudentId(ReportService $service)
     {
         if ($this->selectedStudentId) {
-            $student = User::findOrFail($this->selectedStudentId);
+            // Scope the lookup so a crafted Livewire payload cannot load another tenant's
+            // student into public state. The service re-checks authorization as well.
+            $query = User::where('role', UserRole::STUDENT);
+            if (auth()->user()->role !== UserRole::SUPER_ADMIN) {
+                $query->where('school_id', auth()->user()->school_id);
+            }
+            $student = $query->findOrFail($this->selectedStudentId);
             // REUSING THE API SERVICE
             $this->report = $service->getStudentReport($student, auth()->user());
         } else {

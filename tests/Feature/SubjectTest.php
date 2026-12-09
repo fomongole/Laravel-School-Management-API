@@ -13,7 +13,7 @@ describe('Subject API', function () {
     it('only returns subjects belonging to the authenticated admin\'s school', function () {
         $schoolA = School::factory()->create();
         $schoolB = School::factory()->create();
-        
+
         $adminA = User::factory()->create([
             'school_id' => $schoolA->id,
             'role' => UserRole::ADMIN,
@@ -25,8 +25,8 @@ describe('Subject API', function () {
         $response = $this->actingAs($adminA, 'sanctum')->getJson('/api/subjects');
 
         $response->assertStatus(200)
-                 ->assertJsonCount(1, 'data')
-                 ->assertJsonPath('data.0.name', 'Math');
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.name', 'Math');
     });
 
     it('allows an admin to create a subject for their own school', function () {
@@ -42,11 +42,11 @@ describe('Subject API', function () {
         ];
 
         $response = $this->actingAs($admin, 'sanctum')
-                         ->postJson('/api/subjects', $payload);
+            ->postJson('/api/subjects', $payload);
 
         $response->assertStatus(201)
-                 ->assertJsonPath('data.name', 'History')
-                 ->assertJsonPath('data.school_id', $school->id);
+            ->assertJsonPath('data.name', 'History')
+            ->assertJsonPath('data.school_id', $school->id);
 
         $this->assertDatabaseHas('subjects', [
             'school_id' => $school->id,
@@ -68,10 +68,10 @@ describe('Subject API', function () {
         ];
 
         $response = $this->actingAs($superAdmin, 'sanctum')
-                         ->postJson('/api/subjects', $payload);
+            ->postJson('/api/subjects', $payload);
 
         $response->assertStatus(201)
-                 ->assertJsonPath('data.school_id', $school->id);
+            ->assertJsonPath('data.school_id', $school->id);
     });
 
     it('prevents duplicate subject names within the same school', function () {
@@ -83,10 +83,10 @@ describe('Subject API', function () {
 
         // Try to create a duplicate
         $response = $this->actingAs($admin, 'sanctum')
-                         ->postJson('/api/subjects', ['name' => 'Mathematics']);
+            ->postJson('/api/subjects', ['name' => 'Mathematics']);
 
         // Assert validation fails
         $response->assertStatus(422)
-                 ->assertJsonValidationErrors(['name']);
+            ->assertJsonValidationErrors(['name']);
     });
 });

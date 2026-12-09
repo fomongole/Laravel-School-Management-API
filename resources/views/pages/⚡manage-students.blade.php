@@ -5,6 +5,8 @@ use Livewire\Attributes\Layout;
 use Livewire\WithPagination;
 use App\Services\StudentService;
 use App\Models\User;
+use App\Enums\UserRole;
+use Illuminate\Validation\Rule;
 
 new #[Layout('layouts.admin')] class extends Component {
     use WithPagination;
@@ -22,13 +24,21 @@ new #[Layout('layouts.admin')] class extends Component {
 
     protected function rules()
     {
-        $emailRule = 'required|email|unique:users,email';
-        $admRule = 'required|string|unique:student_profiles,admission_no';
+        // Admission numbers are unique per school, not globally.
+        $schoolId = auth()->user()->role === UserRole::SUPER_ADMIN
+            ? null
+            : auth()->user()->school_id;
+        $profileId = $this->editingStudentId
+            ? User::with('studentProfile')->find($this->editingStudentId)?->studentProfile?->id
+            : null;
 
-        if ($this->editingStudentId) {
-            $emailRule = 'required|email|unique:users,email,' . $this->editingStudentId;
-            $admRule = 'required|string|unique:student_profiles,admission_no,' . User::find($this->editingStudentId)->studentProfile->id;
-        }
+        $admRule = Rule::unique('student_profiles', 'admission_no')
+            ->where(fn ($query) => $schoolId ? $query->where('school_id', $schoolId) : $query)
+            ->ignore($profileId);
+
+        $emailRule = $this->editingStudentId
+            ? 'required|email|unique:users,email,' . $this->editingStudentId
+            : 'required|email|unique:users,email';
 
         return [
             'name' => 'required|string|max:255',
@@ -47,7 +57,11 @@ new #[Layout('layouts.admin')] class extends Component {
 
         try {
             if ($this->editingStudentId) {
-                $student = User::findOrFail($this->editingStudentId);
+                $query = User::query();
+                if (auth()->user()->role !== UserRole::SUPER_ADMIN) {
+                    $query->where('school_id', auth()->user()->school_id);
+                }
+                $student = $query->findOrFail($this->editingStudentId);
                 $service->update($student, $this->all(), auth()->user());
                 session()->flash('message', 'Student updated successfully.');
                 $this->cancelEdit();
@@ -65,7 +79,13 @@ new #[Layout('layouts.admin')] class extends Component {
 
     public function edit($id)
     {
-        $student = User::with('studentProfile')->findOrFail($id);
+        // Public Livewire methods are callable from the browser: scope the lookup to the
+        // tenant so a crafted payload cannot load another school's student into state.
+        $query = User::with('studentProfile');
+        if (auth()->user()->role !== UserRole::SUPER_ADMIN) {
+            $query->where('school_id', auth()->user()->school_id);
+        }
+        $student = $query->findOrFail($id);
         $this->editingStudentId = $id;
         $this->name = $student->name;
         $this->email = $student->email;
@@ -86,7 +106,11 @@ new #[Layout('layouts.admin')] class extends Component {
     
     public function delete(StudentService $service)
     {
-        $student = User::findOrFail($this->confirmingDeletionId);
+        $query = User::query();
+        if (auth()->user()->role !== UserRole::SUPER_ADMIN) {
+            $query->where('school_id', auth()->user()->school_id);
+        }
+        $student = $query->findOrFail($this->confirmingDeletionId);
         $service->delete($student, auth()->user());
         $this->confirmingDeletionId = null;
         session()->flash('message', 'Student deleted.');

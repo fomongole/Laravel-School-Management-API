@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Requests\Student;
 
 use App\Enums\UserRole;
@@ -16,18 +18,26 @@ class StoreStudentRequest extends FormRequest
 
     public function rules(): array
     {
+        // Admission numbers are unique per school, so the uniqueness rule must be scoped.
+        $schoolId = $this->user()->role === UserRole::SUPER_ADMIN
+            ? $this->input('school_id')
+            : $this->user()->school_id;
+
         return [
             'school_id' => [
                 Rule::requiredIf($this->user()->role === UserRole::SUPER_ADMIN),
                 'integer',
-                'exists:schools,id'
+                'exists:schools,id',
             ],
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users'],
             'password' => ['required', Password::defaults()],
-            
+
             // Student Profile Data
-            'admission_no' => ['required', 'string', 'max:50', 'unique:student_profiles,admission_no'],
+            'admission_no' => [
+                'required', 'string', 'max:50',
+                Rule::unique('student_profiles', 'admission_no')->where('school_id', $schoolId),
+            ],
             'date_of_birth' => ['required', 'date', 'before:today'],
             'guardian_name' => ['required', 'string', 'max:255'],
             'guardian_phone' => ['required', 'string', 'max:20'],

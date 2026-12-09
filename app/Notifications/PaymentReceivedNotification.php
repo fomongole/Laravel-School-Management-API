@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Notifications;
 
 use App\Models\Payment;
@@ -36,7 +38,8 @@ class PaymentReceivedNotification extends Notification
             ->line("We've received your payment of {$this->payment->amount}.")
             ->line("Invoice: {$this->payment->invoice->invoice_no}")
             ->line("Reference: {$this->payment->reference}")
-            ->action('View Invoice', url("/api/invoices/{$this->payment->invoice_id}"))
+            // Link to the authenticated web UI; the API has no invoice detail GET route.
+            ->action('View Invoice', url('/invoices'))
             ->line('Thank you!');
     }
 }

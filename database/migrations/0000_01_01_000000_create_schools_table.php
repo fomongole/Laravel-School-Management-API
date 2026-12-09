@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('schools', function (Blueprint $table) {
             $table->id();
-            $table->string('name'); 
+            $table->string('name');
             $table->string('code')->unique(); // e.g., "SMHS" for St. Mary's
             $table->string('address')->nullable();
             $table->timestamps();

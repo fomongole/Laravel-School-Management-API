@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Requests\SchoolClass;
 
 use App\Enums\UserRole;
@@ -19,7 +21,7 @@ class StoreSchoolClassRequest extends FormRequest
             'school_id' => [
                 Rule::requiredIf($this->user()->role === UserRole::SUPER_ADMIN),
                 'integer',
-                'exists:schools,id'
+                'exists:schools,id',
             ],
             'school_year_id' => ['required', 'integer', 'exists:school_years,id'],
             'name' => [

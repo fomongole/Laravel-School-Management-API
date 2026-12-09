@@ -1,4 +1,7 @@
 <?php
+
+declare(strict_types=1);
+
 namespace App\Models;
 
 use App\Enums\InvoiceStatus;
@@ -20,6 +23,13 @@ class Invoice extends Model
         ];
     }
 
-    public function student(): BelongsTo { return $this->belongsTo(User::class, 'student_id'); }
-    public function payments(): HasMany { return $this->hasMany(Payment::class); }
+    public function student(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'student_id');
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
 }

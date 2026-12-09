@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Http\Requests\SchoolYear\StoreSchoolYearRequest;
@@ -23,13 +25,13 @@ class SchoolYearController extends Controller
     public function store(StoreSchoolYearRequest $request): JsonResponse
     {
         $schoolYear = $this->schoolYearService->create(
-            $request->validated(), 
+            $request->validated(),
             $request->user()
         );
 
         return response()->json([
             'message' => 'School Year created successfully',
-            'data' => new SchoolYearResource($schoolYear)
+            'data' => new SchoolYearResource($schoolYear),
         ], 201);
     }
 }

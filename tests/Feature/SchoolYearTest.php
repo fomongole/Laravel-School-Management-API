@@ -27,12 +27,12 @@ describe('School Year API', function () {
 
         // Act: Admin A requests the list of school years
         $response = $this->actingAs($adminA, 'sanctum')
-                         ->getJson('/api/school-years');
+            ->getJson('/api/school-years');
 
         // Assert: Admin A only sees 1 record (their own), not the other school's
         $response->assertStatus(200)
-                 ->assertJsonCount(1, 'data') // Notice 'data.data' because it's paginated inside a 'data' wrapper
-                 ->assertJsonPath('data.0.school_id', $schoolA->id);
+            ->assertJsonCount(1, 'data') // Notice 'data.data' because it's paginated inside a 'data' wrapper
+            ->assertJsonPath('data.0.school_id', $schoolA->id);
     });
 
     it('allows a super admin to see all school years across all schools', function () {
@@ -49,11 +49,11 @@ describe('School Year API', function () {
 
         // Act: Super Admin requests the list
         $response = $this->actingAs($superAdmin, 'sanctum')
-                         ->getJson('/api/school-years');
+            ->getJson('/api/school-years');
 
         // Assert: Super Admin sees both records
         $response->assertStatus(200)
-                 ->assertJsonCount(2, 'data'); 
+            ->assertJsonCount(2, 'data');
     });
 
     it('allows an admin to create a new school year for their own school', function () {
@@ -71,11 +71,11 @@ describe('School Year API', function () {
         ];
 
         $response = $this->actingAs($admin, 'sanctum')
-                         ->postJson('/api/school-years', $payload);
+            ->postJson('/api/school-years', $payload);
 
         $response->assertStatus(201)
-                 ->assertJsonPath('data.name', '2025/2026')
-                 ->assertJsonPath('data.school_id', $school->id);
+            ->assertJsonPath('data.name', '2025/2026')
+            ->assertJsonPath('data.school_id', $school->id);
 
         $this->assertDatabaseHas('school_years', [
             'school_id' => $school->id,
@@ -92,7 +92,7 @@ describe('School Year API', function () {
         $oldYear = SchoolYear::factory()->create([
             'school_id' => $school->id,
             'name' => '2023/2024',
-            'is_active' => true
+            'is_active' => true,
         ]);
 
         // Create a new active year via API

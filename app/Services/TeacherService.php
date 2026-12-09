@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Enums\UserRole;
@@ -11,8 +13,8 @@ class TeacherService
     public function create(array $data, User $authUser): User
     {
         return DB::transaction(function () use ($data, $authUser) {
-            $schoolId = $authUser->role === UserRole::SUPER_ADMIN 
-                ? $data['school_id'] 
+            $schoolId = $authUser->role === UserRole::SUPER_ADMIN
+                ? $data['school_id']
                 : $authUser->school_id;
 
             // 1. Create the User

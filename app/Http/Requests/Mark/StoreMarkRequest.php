@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Requests\Mark;
 
 use App\Enums\UserRole;
@@ -17,7 +19,8 @@ class StoreMarkRequest extends FormRequest
         return [
             'assessment_id' => ['required', 'integer', 'exists:assessments,id'],
             'marks' => ['required', 'array', 'min:1'],
-            'marks.*.student_id' => ['required', 'integer', 'exists:users,id'],
+            // Existence only here; ownership/enrollment is enforced in the service (tenant boundary).
+            'marks.*.student_id' => ['required', 'integer', 'distinct', 'exists:users,id'],
             'marks.*.score' => ['required', 'numeric', 'min:0'],
         ];
     }

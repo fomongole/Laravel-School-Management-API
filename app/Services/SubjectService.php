@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Enums\UserRole;
@@ -22,8 +24,8 @@ class SubjectService
 
     public function create(array $data, User $user): Subject
     {
-        $schoolId = $user->role === UserRole::SUPER_ADMIN 
-            ? $data['school_id'] 
+        $schoolId = $user->role === UserRole::SUPER_ADMIN
+            ? $data['school_id']
             : $user->school_id;
 
         return Subject::create([

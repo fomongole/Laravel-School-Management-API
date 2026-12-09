@@ -1,19 +1,25 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Enums\UserRole;
 use App\Models\SchoolClass;
 use App\Models\SchoolYear;
 use App\Models\User;
+use App\Services\Concerns\EnsuresTenantAccess;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\ValidationException;
 
 class SchoolClassService
 {
+    use EnsuresTenantAccess;
+
     public function getForUser(User $user): LengthAwarePaginator
     {
-        $query = SchoolClass::query()->latest();
+        // Eager load the year: the admin table renders `$class->schoolYear->name`.
+        $query = SchoolClass::with('schoolYear')->latest();
 
         if ($user->role !== UserRole::SUPER_ADMIN) {
             $query->where('school_id', $user->school_id);
@@ -25,18 +31,19 @@ class SchoolClassService
     public function create(array $data, User $user): SchoolClass
     {
         // 1. Resolve the school ID
-        $schoolId = $user->role === UserRole::SUPER_ADMIN 
-            ? $data['school_id'] 
+        $schoolId = $user->role === UserRole::SUPER_ADMIN
+            ? $data['school_id']
             : $user->school_id;
 
-        // 2. Security Check: Does the school year belong to this school?
-        $yearBelongsToSchool = SchoolYear::where('id', $data['school_year_id'])
-            ->where('school_id', $schoolId)
-            ->exists();
+        // 2. Security Check: the year must belong to the target school. For staff a
+        // cross-tenant year is hidden behind a 404; super-admins get a validation error
+        // because they legitimately name the target school in the payload.
+        $schoolYear = SchoolYear::findOrFail($data['school_year_id']);
+        $this->ensureSameTenant($schoolYear, $user);
 
-        if (! $yearBelongsToSchool) {
+        if ((int) $schoolYear->school_id !== (int) $schoolId) {
             throw ValidationException::withMessages([
-                'school_year_id' => ['The selected school year does not belong to the specified school.']
+                'school_year_id' => ['The selected school year does not belong to the specified school.'],
             ]);
         }
 

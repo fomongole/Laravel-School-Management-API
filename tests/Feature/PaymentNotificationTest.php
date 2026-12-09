@@ -3,12 +3,20 @@
 use App\Enums\InvoiceStatus;
 use App\Enums\UserRole;
 use App\Events\PaymentReceived;
+use App\Events\StudentMarkedAbsent;
+use App\Listeners\NotifyParentsOfAbsence;
+use App\Listeners\SendPaymentReceipt;
+use App\Models\AttendanceRecord;
 use App\Models\Invoice;
 use App\Models\School;
+use App\Models\SchoolClass;
 use App\Models\SchoolYear;
 use App\Models\User;
+use App\Notifications\PaymentReceivedNotification;
+use App\Notifications\StudentAbsentNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
 
 uses(RefreshDatabase::class);
 
@@ -47,7 +55,7 @@ describe('Payment Notifications', function () {
 
     it('sends the notification when the event is handled', function () {
         // Fake notifications so nothing actually goes out
-        \Illuminate\Support\Facades\Notification::fake();
+        Notification::fake();
 
         $school = School::factory()->create();
         $student = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
@@ -68,16 +76,16 @@ describe('Payment Notifications', function () {
         ]);
 
         // Manually trigger the listener (simulating the queue worker)
-        (new \App\Listeners\SendPaymentReceipt)->handle(new PaymentReceived($payment));
+        (new SendPaymentReceipt)->handle(new PaymentReceived($payment));
 
-        \Illuminate\Support\Facades\Notification::assertSentTo(
+        Notification::assertSentTo(
             $student,
-            \App\Notifications\PaymentReceivedNotification::class
+            PaymentReceivedNotification::class
         );
     });
 
     it('notifies every parent when a student is marked absent', function () {
-        \Illuminate\Support\Facades\Notification::fake();
+        Notification::fake();
 
         $school = School::factory()->create();
         $student = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
@@ -88,21 +96,21 @@ describe('Payment Notifications', function () {
         $student->parents()->attach([$parent1->id, $parent2->id]);
 
         $year = SchoolYear::factory()->create(['school_id' => $school->id]);
-        $class = \App\Models\SchoolClass::factory()->create(['school_id' => $school->id, 'school_year_id' => $year->id]);
+        $class = SchoolClass::factory()->create(['school_id' => $school->id, 'school_year_id' => $year->id]);
 
-        $attendance = \App\Models\AttendanceRecord::create([
+        $attendance = AttendanceRecord::create([
             'school_id' => $school->id,
             'school_class_id' => $class->id,
             'student_id' => $student->id,
-            'date' => now()->format('Y-m-d') . ' 00:00:00',
+            'date' => now()->format('Y-m-d').' 00:00:00',
             'status' => 'absent',
         ]);
 
-        (new \App\Listeners\NotifyParentsOfAbsence)->handle(new \App\Events\StudentMarkedAbsent($attendance));
+        (new NotifyParentsOfAbsence)->handle(new StudentMarkedAbsent($attendance));
 
         // Both parents received it — proves our pivot relationship works end-to-end
-        \Illuminate\Support\Facades\Notification::assertSentTo($parent1, \App\Notifications\StudentAbsentNotification::class);
-        \Illuminate\Support\Facades\Notification::assertSentTo($parent2, \App\Notifications\StudentAbsentNotification::class);
-        \Illuminate\Support\Facades\Notification::assertNotSentTo($student, \App\Notifications\StudentAbsentNotification::class);
+        Notification::assertSentTo($parent1, StudentAbsentNotification::class);
+        Notification::assertSentTo($parent2, StudentAbsentNotification::class);
+        Notification::assertNotSentTo($student, StudentAbsentNotification::class);
     });
 });

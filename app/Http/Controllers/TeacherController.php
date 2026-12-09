@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Teacher\StoreTeacherRequest;
@@ -13,10 +15,10 @@ class TeacherController extends Controller
     public function store(StoreTeacherRequest $request)
     {
         $teacher = $this->teacherService->create($request->validated(), $request->user());
-        
+
         return response()->json([
             'message' => 'Teacher created successfully',
-            'data' => new TeacherResource($teacher)
+            'data' => new TeacherResource($teacher),
         ], 201);
     }
 }

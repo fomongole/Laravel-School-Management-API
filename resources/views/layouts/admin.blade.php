@@ -68,6 +68,8 @@
         <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6">
             <h2 class="text-lg font-semibold text-gray-800">{{ $title ?? 'Admin Panel' }}</h2>
             <div class="flex items-center space-x-4">
+                {{-- In-app database notifications (absence + payment receipts). --}}
+                <livewire:notification-bell />
                 <span class="text-sm font-medium text-gray-700">{{ auth()->user()->name }}</span>
             </div>
         </header>

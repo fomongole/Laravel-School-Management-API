@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Attendance\StoreAttendanceRequest;
@@ -12,7 +14,7 @@ class AttendanceController extends Controller
     public function store(StoreAttendanceRequest $request)
     {
         $count = $this->attendanceService->markBulk($request->validated(), $request->user());
-        
+
         return response()->json([
             'message' => "Attendance marked successfully for {$count} students.",
         ], 200);

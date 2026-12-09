@@ -10,14 +10,14 @@ return new class extends Migration
     {
         Schema::create('enrollments', function (Blueprint $table) {
             $table->id();
-            
+
             // Link to the Student (User table)
             $table->foreignId('student_id')->constrained('users')->cascadeOnDelete();
-            
+
             // Link to the Class and Year
             $table->foreignId('school_class_id')->constrained()->cascadeOnDelete();
             $table->foreignId('school_year_id')->constrained()->cascadeOnDelete();
-            
+
             $table->date('enrolled_at');
             $table->string('status')->default('active'); // e.g., active, completed, withdrawn
             $table->timestamps();

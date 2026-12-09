@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
-            
+
             $table->string('phone')->nullable();
             $table->string('occupation')->nullable();
             $table->string('relationship')->default('guardian'); // e.g., Father, Mother, Guardian

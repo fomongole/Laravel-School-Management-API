@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
             $table->foreignId('school_year_id')->constrained()->cascadeOnDelete();
-            
+
             $table->string('name'); // e.g., "Form 1A", "Grade 5"
             $table->timestamps();
 

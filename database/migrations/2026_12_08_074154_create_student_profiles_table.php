@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->foreignId('school_id')->constrained()->cascadeOnDelete();
-            
+
             $table->string('admission_no')->unique();
             $table->date('date_of_birth')->nullable();
             $table->string('guardian_name')->nullable();

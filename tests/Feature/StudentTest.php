@@ -24,12 +24,12 @@ describe('Student Onboarding API', function () {
         ];
 
         $response = $this->actingAs($admin, 'sanctum')
-                         ->postJson('/api/students', $payload);
+            ->postJson('/api/students', $payload);
 
         $response->assertStatus(201)
-                 ->assertJsonPath('data.name', 'John Student')
-                 ->assertJsonPath('data.admission_no', 'ADM-2024-001')
-                 ->assertJsonPath('data.role', UserRole::STUDENT->value);
+            ->assertJsonPath('data.name', 'John Student')
+            ->assertJsonPath('data.admission_no', 'ADM-2024-001')
+            ->assertJsonPath('data.role', UserRole::STUDENT->value);
 
         // Prove both tables were updated
         $this->assertDatabaseHas('users', [

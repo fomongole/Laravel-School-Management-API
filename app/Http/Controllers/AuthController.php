@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Auth\LoginRequest;
@@ -22,7 +24,7 @@ class AuthController extends Controller
         // 3. Return standard JSON response
         return response()->json([
             'message' => 'User registered successfully',
-            'data' => $result
+            'data' => $result,
         ], 201);
     }
 
@@ -32,7 +34,7 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Logged in successfully',
-            'data' => $result
+            'data' => $result,
         ]);
     }
 
@@ -41,14 +43,14 @@ class AuthController extends Controller
         $this->authService->logout($request->user());
 
         return response()->json([
-            'message' => 'Logged out successfully'
+            'message' => 'Logged out successfully',
         ]);
     }
 
     public function me(Request $request): JsonResponse
     {
         return response()->json([
-            'data' => $request->user()
+            'data' => $request->user(),
         ]);
     }
 }

@@ -13,7 +13,7 @@ return new class extends Migration
             // Link to the Users table (since both parents and students are Users)
             $table->foreignId('parent_id')->constrained('users')->cascadeOnDelete();
             $table->foreignId('student_id')->constrained('users')->cascadeOnDelete();
-            
+
             $table->timestamps();
 
             // A parent can't be linked to the same student twice

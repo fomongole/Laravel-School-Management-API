@@ -39,8 +39,34 @@ describe('Reporting API', function () {
 
         // Assert
         $response->assertStatus(200)
-                 ->assertJsonPath('data.attendance.attendance_rate', '50%')
-                 ->assertJsonPath('data.academics.average_score', 85)
-                 ->assertJsonPath('data.academics.total_assessments', 2);
+            ->assertJsonPath('data.attendance.attendance_rate', '50%')
+            ->assertJsonPath('data.academics.average_score', 85)
+            ->assertJsonPath('data.academics.total_assessments', 2);
+    });
+
+    it('normalizes scores by max_score and counts late attendance as attended', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $year = SchoolYear::factory()->create(['school_id' => $school->id]);
+        $class = SchoolClass::factory()->create(['school_id' => $school->id, 'school_year_id' => $year->id]);
+        $subject = Subject::factory()->create(['school_id' => $school->id]);
+        $student = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
+
+        // Present + late = both attended; nothing absent.
+        AttendanceRecord::create(['school_id' => $school->id, 'school_class_id' => $class->id, 'student_id' => $student->id, 'date' => '2024-05-10 00:00:00', 'status' => 'present']);
+        AttendanceRecord::create(['school_id' => $school->id, 'school_class_id' => $class->id, 'student_id' => $student->id, 'date' => '2024-05-11 00:00:00', 'status' => 'late']);
+
+        // A 10/20 quiz (50%) and a 100/100 exam (100%) must average to 75%, not 55/100.
+        $quiz = Assessment::create(['school_id' => $school->id, 'school_class_id' => $class->id, 'subject_id' => $subject->id, 'name' => 'Quiz', 'type' => 'test', 'max_score' => 20, 'date' => '2024-05-01']);
+        $exam = Assessment::create(['school_id' => $school->id, 'school_class_id' => $class->id, 'subject_id' => $subject->id, 'name' => 'Exam', 'type' => 'exam', 'max_score' => 100, 'date' => '2024-05-02']);
+
+        Mark::create(['assessment_id' => $quiz->id, 'student_id' => $student->id, 'score' => 10]);
+        Mark::create(['assessment_id' => $exam->id, 'student_id' => $student->id, 'score' => 100]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson("/api/reports/students/{$student->id}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.attendance.attendance_rate', '100%')
+            ->assertJsonPath('data.academics.average_score', 75);
     });
 });

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Enums\UserRole;
@@ -7,11 +9,14 @@ use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Models\SchoolYear;
 use App\Models\User;
-use Illuminate\Validation\ValidationException;
+use App\Services\Concerns\EnsuresTenantAccess;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Validation\ValidationException;
 
 class EnrollmentService
 {
+    use EnsuresTenantAccess;
+
     public function create(array $data, User $authUser): Enrollment
     {
         // 1. Fetch the entities
@@ -19,29 +24,37 @@ class EnrollmentService
         $schoolClass = SchoolClass::findOrFail($data['school_class_id']);
         $schoolYear = SchoolYear::findOrFail($data['school_year_id']);
 
-        // 2. Security Check: Ensure all belong to the same school
-        // If the admin is a Super Admin, they can do anything. Otherwise, enforce school matching.
-        if ($authUser->role !== UserRole::SUPER_ADMIN) {
-            $this->ensureBelongsToSchool($student, $authUser->school_id, 'student_id');
-            $this->ensureBelongsToSchool($schoolClass, $authUser->school_id, 'school_class_id');
-            $this->ensureBelongsToSchool($schoolYear, $authUser->school_id, 'school_year_id');
-        }
+        // 2. Security Check: Ensure all records belong to the same school as the actor.
+        // Cross-tenant lookups are 404s (super-admins bypass this guard).
+        $this->ensureSameTenant($student, $authUser);
+        $this->ensureSameTenant($schoolClass, $authUser);
+        $this->ensureSameTenant($schoolYear, $authUser);
 
         // 3. Ensure the user is actually a Student
         if ($student->role !== UserRole::STUDENT) {
             throw ValidationException::withMessages([
-                'student_id' => ['The selected user is not a student.']
+                'student_id' => ['The selected user is not a student.'],
             ]);
         }
 
         // 4. Ensure the class belongs to the year
         if ($schoolClass->school_year_id !== $schoolYear->id) {
             throw ValidationException::withMessages([
-                'school_class_id' => ['The selected class does not belong to the specified school year.']
+                'school_class_id' => ['The selected class does not belong to the specified school year.'],
             ]);
         }
 
-        // 5. Create the Enrollment (The DB unique constraint will catch duplicates)
+        // 5. Create the Enrollment. We pre-check for a friendly 422; the DB unique constraint
+        // still protects us against races.
+        $exists = Enrollment::where('student_id', $student->id)
+            ->where('school_year_id', $schoolYear->id)
+            ->exists();
+        if ($exists) {
+            throw ValidationException::withMessages([
+                'student_id' => ['This student is already enrolled for the selected school year.'],
+            ]);
+        }
+
         return Enrollment::create([
             'student_id' => $student->id,
             'school_class_id' => $schoolClass->id,
@@ -51,23 +64,14 @@ class EnrollmentService
         ])->load(['student.studentProfile', 'schoolClass', 'schoolYear']);
     }
 
-    private function ensureBelongsToSchool($model, $schoolId, $field)
-    {
-        if ($model->school_id !== $schoolId) {
-            throw ValidationException::withMessages([
-                $field => ["The selected {$field} does not belong to your school."]
-            ]);
-        }
-    }
-
-
     /**
      * Fetch paginated enrollments for the authenticated user's school.
      */
     public function getForUser(User $authUser): LengthAwarePaginator
     {
-        // Eager load relationships to prevent N+1 queries in the UI
-        $query = Enrollment::with(['student', 'schoolClass', 'schoolYear'])->latest();
+        // Eager load relationships to prevent N+1 queries in the UI, including the
+        // nested student profile used for the admission number column.
+        $query = Enrollment::with(['student.studentProfile', 'schoolClass', 'schoolYear'])->latest();
 
         // Multi-tenancy filter based on the student's school (or we could use the class's school)
         if ($authUser->role !== UserRole::SUPER_ADMIN) {
