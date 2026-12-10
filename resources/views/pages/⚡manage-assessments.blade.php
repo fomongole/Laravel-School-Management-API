@@ -23,6 +23,10 @@ new #[Layout('layouts.admin')] class extends Component {
     public $max_score = 100;
     public $date = '';
 
+    // Editing / Deletion State
+    public $editingAssessmentId = null;
+    public $confirmingDeletionId = null;
+
     // Grading State
     public $selectedAssessment = null;
     public $students = [];
@@ -47,22 +51,73 @@ new #[Layout('layouts.admin')] class extends Component {
         $this->validate();
 
         try {
-            $service->create([
-                'school_class_id' => $this->school_class_id,
-                'subject_id' => $this->subject_id,
-                'name' => $this->name,
-                'type' => $this->type,
-                'max_score' => $this->max_score,
-                'date' => $this->date,
-            ], auth()->user());
+            if ($this->editingAssessmentId) {
+                // The service enforces tenant access and refuses moves that would orphan marks.
+                $assessment = $service->find(Assessment::findOrFail($this->editingAssessmentId), auth()->user());
+                $service->update($assessment, [
+                    'school_class_id' => $this->school_class_id,
+                    'subject_id' => $this->subject_id,
+                    'name' => $this->name,
+                    'type' => $this->type,
+                    'max_score' => $this->max_score,
+                    'date' => $this->date,
+                ], auth()->user());
 
-            $this->reset(['school_class_id', 'subject_id', 'name', 'type', 'max_score']);
-            session()->flash('message', 'Assessment created successfully.');
+                $this->reset(['school_class_id', 'subject_id', 'name', 'type', 'max_score', 'editingAssessmentId']);
+                session()->flash('message', 'Assessment updated successfully.');
+            } else {
+                $service->create([
+                    'school_class_id' => $this->school_class_id,
+                    'subject_id' => $this->subject_id,
+                    'name' => $this->name,
+                    'type' => $this->type,
+                    'max_score' => $this->max_score,
+                    'date' => $this->date,
+                ], auth()->user());
+
+                $this->reset(['school_class_id', 'subject_id', 'name', 'type', 'max_score']);
+                session()->flash('message', 'Assessment created successfully.');
+            }
         } catch (\Illuminate\Validation\ValidationException $e) {
             foreach ($e->errors() as $field => $messages) {
                 $this->addError($field, $messages[0]);
             }
         }
+    }
+
+    public function edit($id, AssessmentService $service)
+    {
+        // The service enforces tenant access, so public Livewire calls stay scoped.
+        $assessment = $service->find(Assessment::findOrFail($id), auth()->user());
+        $this->cancelGrading();
+        $this->editingAssessmentId = $assessment->id;
+        $this->school_class_id = $assessment->school_class_id;
+        $this->subject_id = $assessment->subject_id;
+        $this->name = $assessment->name;
+        $this->type = $assessment->type->value;
+        $this->max_score = $assessment->max_score;
+        $this->date = $assessment->date->format('Y-m-d');
+    }
+
+    public function cancelEdit()
+    {
+        $this->reset(['editingAssessmentId', 'school_class_id', 'subject_id', 'name', 'type', 'max_score']);
+        $this->type = 'exam';
+        $this->max_score = 100;
+        $this->date = now()->format('Y-m-d');
+        $this->resetValidation();
+    }
+
+    public function confirmDelete($id) { $this->confirmingDeletionId = $id; }
+
+    public function cancelDelete() { $this->confirmingDeletionId = null; }
+
+    public function delete(AssessmentService $service)
+    {
+        $assessment = $service->find(Assessment::findOrFail($this->confirmingDeletionId), auth()->user());
+        $service->delete($assessment, auth()->user());
+        $this->confirmingDeletionId = null;
+        session()->flash('message', 'Assessment deleted.');
     }
 
     public function startGrading($assessmentId)
@@ -145,9 +200,14 @@ new #[Layout('layouts.admin')] class extends Component {
 <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
     
     <!-- LEFT COLUMN: Create Form (Hidden during grading) -->
-    <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 h-fit {{ $selectedAssessment ? 'opacity-50 pointer-events-none' : '' }}">
-        <h3 class="text-lg font-medium text-gray-900 mb-4">Create Assessment</h3>
-        
+    <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 h-fit {{ $selectedAssessment ? 'opacity-50 pointer-events-none' : '' }} {{ $editingAssessmentId ? 'ring-2 ring-indigo-500' : '' }}">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-medium text-gray-900">{{ $editingAssessmentId ? 'Edit Assessment' : 'Create Assessment' }}</h3>
+            @if($editingAssessmentId)
+                <button wire:click="cancelEdit" class="text-sm text-gray-500 hover:text-gray-800 underline">Cancel</button>
+            @endif
+        </div>
+
         @if (session()->has('message'))
             <div class="bg-green-50 text-green-700 p-3 rounded-md mb-4 text-sm">{{ session('message') }}</div>
         @endif
@@ -181,6 +241,18 @@ new #[Layout('layouts.admin')] class extends Component {
                 @error('name') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
             </div>
 
+            <div>
+                <label class="block text-sm font-medium text-gray-700">Type</label>
+                <select wire:model="type" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                    <option value="quiz">Quiz</option>
+                    <option value="test">Test</option>
+                    <option value="exam">Exam</option>
+                    <option value="assignment">Assignment</option>
+                    <option value="project">Project</option>
+                </select>
+                @error('type') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+            </div>
+
             <div class="grid grid-cols-2 gap-4">
                 <div>
                     <label class="block text-sm font-medium text-gray-700">Max Score</label>
@@ -195,7 +267,7 @@ new #[Layout('layouts.admin')] class extends Component {
             </div>
 
             <button type="submit" class="w-full bg-indigo-600 text-white py-2 rounded-md text-sm font-medium hover:bg-indigo-700">
-                Create Assessment
+                {{ $editingAssessmentId ? 'Update Assessment' : 'Create Assessment' }}
             </button>
         </form>
     </div>
@@ -219,12 +291,14 @@ new #[Layout('layouts.admin')] class extends Component {
                             <tr>
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <div class="text-sm font-medium text-gray-900">{{ $assessment->name }} (Max: {{ $assessment->max_score }})</div>
-                                    <div class="text-xs text-gray-500 uppercase">{{ $assessment->type }} • {{ $assessment->date->format('M d, Y') }}</div>
+                                    <div class="text-xs text-gray-500 uppercase">{{ $assessment->type->value }} • {{ $assessment->date->format('M d, Y') }}</div>
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                     {{ $assessment->schoolClass->name }} <br> {{ $assessment->subject->name }}
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                    <button wire:click="edit({{ $assessment->id }})" class="text-gray-600 hover:text-gray-900 mr-3">Edit</button>
+                                    <button wire:click="confirmDelete({{ $assessment->id }})" class="text-red-600 hover:text-red-900 mr-3">Delete</button>
                                     <button wire:click="startGrading({{ $assessment->id }})" class="text-indigo-600 hover:text-indigo-900 font-bold">
                                         Grade →
                                     </button>
@@ -286,4 +360,17 @@ new #[Layout('layouts.admin')] class extends Component {
         @endif
 
     </div>
+
+    @if($confirmingDeletionId)
+        <div class="fixed inset-0 bg-gray-900/50 flex items-center justify-center z-50">
+            <div class="bg-white rounded-lg shadow-xl p-6 max-w-sm w-full">
+                <h3 class="text-lg font-medium text-gray-900 mb-2">Delete assessment?</h3>
+                <p class="text-sm text-gray-500 mb-6">This permanently removes the assessment and all marks recorded against it.</p>
+                <div class="flex justify-end space-x-3">
+                    <button wire:click="cancelDelete" class="px-4 py-2 text-sm text-gray-600 hover:text-gray-900">Cancel</button>
+                    <button wire:click="delete" class="px-4 py-2 text-sm bg-red-600 text-white rounded-md hover:bg-red-700">Delete</button>
+                </div>
+            </div>
+        </div>
+    @endif
 </div>

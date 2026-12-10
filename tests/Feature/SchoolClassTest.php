@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Models\Enrollment;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\SchoolYear;
@@ -60,5 +61,85 @@ describe('School Class API', function () {
         $response->assertStatus(200)
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.name', 'Form 1');
+    });
+
+    it('updates a class name', function () {
+        $school = School::factory()->create();
+        $year = SchoolYear::factory()->create(['school_id' => $school->id]);
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $class = SchoolClass::factory()->create(['school_id' => $school->id, 'school_year_id' => $year->id, 'name' => 'Old']);
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/classes/{$class->id}", ['name' => 'New'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.name', 'New');
+    });
+
+    it('refuses to move a class with enrollments to another year', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $yearA = SchoolYear::factory()->create(['school_id' => $school->id, 'name' => '2023/2024']);
+        $yearB = SchoolYear::factory()->create(['school_id' => $school->id, 'name' => '2024/2025']);
+        $class = SchoolClass::factory()->create(['school_id' => $school->id, 'school_year_id' => $yearA->id]);
+        $student = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
+
+        Enrollment::create([
+            'student_id' => $student->id,
+            'school_class_id' => $class->id,
+            'school_year_id' => $yearA->id,
+            'enrolled_at' => now()->format('Y-m-d'),
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/classes/{$class->id}", ['school_year_id' => $yearB->id])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['school_year_id']);
+    });
+
+    it('refuses to delete a class with enrollments', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $year = SchoolYear::factory()->create(['school_id' => $school->id]);
+        $class = SchoolClass::factory()->create(['school_id' => $school->id, 'school_year_id' => $year->id]);
+        $student = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
+
+        Enrollment::create([
+            'student_id' => $student->id,
+            'school_class_id' => $class->id,
+            'school_year_id' => $year->id,
+            'enrolled_at' => now()->format('Y-m-d'),
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->deleteJson("/api/classes/{$class->id}")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['school_class']);
+    });
+
+    it('deletes an empty class', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $year = SchoolYear::factory()->create(['school_id' => $school->id]);
+        $class = SchoolClass::factory()->create(['school_id' => $school->id, 'school_year_id' => $year->id]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->deleteJson("/api/classes/{$class->id}")
+            ->assertStatus(200);
+
+        $this->assertDatabaseMissing('school_classes', ['id' => $class->id]);
+    });
+
+    it('hides another school\'s class behind a 404', function () {
+        $school = School::factory()->create();
+        $otherSchool = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $foreignYear = SchoolYear::factory()->create(['school_id' => $otherSchool->id]);
+        $foreignClass = SchoolClass::factory()->create(['school_id' => $otherSchool->id, 'school_year_id' => $foreignYear->id]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson("/api/classes/{$foreignClass->id}")
+            ->assertStatus(404);
     });
 });

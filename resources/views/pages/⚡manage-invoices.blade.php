@@ -98,6 +98,19 @@ new #[Layout('layouts.admin')] class extends Component {
         $this->reset(['payment_amount', 'payment_method', 'payment_reference']);
     }
 
+    public function cancelInvoice($invoiceId, FinanceService $service)
+    {
+        // The service enforces tenant access and refuses cancellation once money is recorded.
+        $invoice = $service->find(Invoice::findOrFail($invoiceId), auth()->user());
+
+        try {
+            $service->cancel($invoice, auth()->user());
+            session()->flash('message', 'Invoice cancelled.');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            session()->flash('error', $e->validator->errors()->first('invoice'));
+        }
+    }
+
     public function render(FinanceService $financeService, SchoolYearService $yearService)
     {
         $studentQuery = User::where('role', UserRole::STUDENT);
@@ -125,6 +138,9 @@ new #[Layout('layouts.admin')] class extends Component {
             
             @if (session()->has('message'))
                 <div class="bg-green-50 text-green-700 p-3 rounded-md mb-4 text-sm">{{ session('message') }}</div>
+            @endif
+            @if (session()->has('error'))
+                <div class="bg-red-50 text-red-700 p-3 rounded-md mb-4 text-sm">{{ session('error') }}</div>
             @endif
 
             <form wire:submit="createInvoice" class="space-y-4">
@@ -250,17 +266,26 @@ new #[Layout('layouts.admin')] class extends Component {
                                 <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Paid</span>
                             @elseif($invoice->status === \App\Enums\InvoiceStatus::PARTIAL)
                                 <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Partial</span>
+                            @elseif($invoice->status === \App\Enums\InvoiceStatus::CANCELLED)
+                                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-200 text-gray-700">Cancelled</span>
                             @else
                                 <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Unpaid</span>
                             @endif
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                            @if($invoice->status !== \App\Enums\InvoiceStatus::PAID)
-                                <button wire:click="startPayment({{ $invoice->id }})" class="text-indigo-600 hover:text-indigo-900 font-bold">
+                            @if($invoice->status === \App\Enums\InvoiceStatus::PAID)
+                                <span class="text-gray-400">Completed</span>
+                            @elseif($invoice->status === \App\Enums\InvoiceStatus::CANCELLED)
+                                <span class="text-gray-400">Void</span>
+                            @else
+                                <button wire:click="startPayment({{ $invoice->id }})" class="text-indigo-600 hover:text-indigo-900 font-bold mr-3">
                                     Record Payment
                                 </button>
-                            @else
-                                <span class="text-gray-400">Completed</span>
+                                @if((float) $invoice->amount_paid === 0.0)
+                                    <button wire:click="cancelInvoice({{ $invoice->id }})" wire:confirm="Cancel this invoice? This cannot be undone." class="text-red-600 hover:text-red-900">
+                                        Cancel
+                                    </button>
+                                @endif
                             @endif
                         </td>
                     </tr>

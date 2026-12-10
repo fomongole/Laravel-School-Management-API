@@ -6,6 +6,7 @@ use Livewire\WithPagination;
 use App\Services\EnrollmentService;
 use App\Services\SchoolClassService;
 use App\Services\SchoolYearService;
+use App\Models\Enrollment;
 use App\Models\User;
 use App\Enums\UserRole;
 
@@ -15,6 +16,8 @@ new #[Layout('layouts.admin')] class extends Component {
     public $student_id = '';
     public $school_class_id = '';
     public $school_year_id = '';
+
+    public $confirmingDeletionId = null;
 
     protected $rules = [
         'student_id' => 'required|exists:users,id',
@@ -43,6 +46,26 @@ new #[Layout('layouts.admin')] class extends Component {
                 $this->addError($field, $messages[0]);
             }
         }
+    }
+
+    public function setStatus($id, string $status, EnrollmentService $service)
+    {
+        // The service enforces tenant access, so public Livewire calls stay scoped.
+        $enrollment = $service->find(Enrollment::findOrFail($id), auth()->user());
+        $service->update($enrollment, ['status' => $status], auth()->user());
+        session()->flash('message', 'Enrollment marked as '.$status.'.');
+    }
+
+    public function confirmDelete($id) { $this->confirmingDeletionId = $id; }
+
+    public function cancelDelete() { $this->confirmingDeletionId = null; }
+
+    public function delete(EnrollmentService $service)
+    {
+        $enrollment = $service->find(Enrollment::findOrFail($this->confirmingDeletionId), auth()->user());
+        $service->delete($enrollment, auth()->user());
+        $this->confirmingDeletionId = null;
+        session()->flash('message', 'Enrollment removed.');
     }
 
     public function render(
@@ -74,6 +97,9 @@ new #[Layout('layouts.admin')] class extends Component {
         
         @if (session()->has('message'))
             <div class="bg-green-50 text-green-700 p-3 rounded-md mb-4 text-sm">{{ session('message') }}</div>
+        @endif
+        @if (session()->has('error'))
+            <div class="bg-red-50 text-red-700 p-3 rounded-md mb-4 text-sm">{{ session('error') }}</div>
         @endif
 
         <form wire:submit="save" class="space-y-4">
@@ -126,6 +152,8 @@ new #[Layout('layouts.admin')] class extends Component {
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Student</th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Class</th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Year</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                 </tr>
             </thead>
             <tbody class="bg-white divide-y divide-gray-200">
@@ -141,10 +169,27 @@ new #[Layout('layouts.admin')] class extends Component {
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                             {{ $enrollment->schoolYear->name }}
                         </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            @if($enrollment->status === 'active')
+                                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Active</span>
+                            @elseif($enrollment->status === 'completed')
+                                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">Completed</span>
+                            @else
+                                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Withdrawn</span>
+                            @endif
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                            @if($enrollment->status === 'active')
+                                <button wire:click="setStatus({{ $enrollment->id }}, 'withdrawn')" class="text-red-600 hover:text-red-900 mr-3">Withdraw</button>
+                            @else
+                                <button wire:click="setStatus({{ $enrollment->id }}, 'active')" class="text-green-600 hover:text-green-900 mr-3">Reactivate</button>
+                            @endif
+                            <button wire:click="confirmDelete({{ $enrollment->id }})" class="text-gray-600 hover:text-gray-900">Delete</button>
+                        </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="3" class="px-6 py-4 text-center text-sm text-gray-500">No enrollments found. Enroll a student!</td>
+                        <td colspan="5" class="px-6 py-4 text-center text-sm text-gray-500">No enrollments found. Enroll a student!</td>
                     </tr>
                 @endforelse
             </tbody>
@@ -153,4 +198,17 @@ new #[Layout('layouts.admin')] class extends Component {
             {{ $enrollments->links() }}
         </div>
     </div>
+
+    @if($confirmingDeletionId)
+        <div class="fixed inset-0 bg-gray-900/50 flex items-center justify-center z-50">
+            <div class="bg-white rounded-lg shadow-xl p-6 max-w-sm w-full">
+                <h3 class="text-lg font-medium text-gray-900 mb-2">Delete enrollment?</h3>
+                <p class="text-sm text-gray-500 mb-6">This permanently removes the enrollment record. The student account is not affected.</p>
+                <div class="flex justify-end space-x-3">
+                    <button wire:click="cancelDelete" class="px-4 py-2 text-sm text-gray-600 hover:text-gray-900">Cancel</button>
+                    <button wire:click="delete" class="px-4 py-2 text-sm bg-red-600 text-white rounded-md hover:bg-red-700">Delete</button>
+                </div>
+            </div>
+        </div>
+    @endif
 </div>

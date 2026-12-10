@@ -114,4 +114,115 @@ describe('Finance API', function () {
             'amount' => 0.01, 'method' => 'cash',
         ])->assertStatus(422);
     });
+
+    it('lists only invoices from the admin\'s school and shows one with payments', function () {
+        $school = School::factory()->create();
+        $otherSchool = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $year = SchoolYear::factory()->create(['school_id' => $school->id]);
+        $student = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
+
+        $foreignYear = SchoolYear::factory()->create(['school_id' => $otherSchool->id]);
+        $foreignStudent = User::factory()->create(['school_id' => $otherSchool->id, 'role' => UserRole::STUDENT]);
+        $foreign = Invoice::create([
+            'school_id' => $otherSchool->id,
+            'student_id' => $foreignStudent->id,
+            'school_year_id' => $foreignYear->id,
+            'invoice_no' => 'INV-FOREIGN',
+            'total_amount' => 10,
+            'amount_paid' => 0,
+            'status' => InvoiceStatus::UNPAID,
+            'due_date' => now()->addMonth(),
+        ]);
+
+        $id = $this->actingAs($admin, 'sanctum')->postJson('/api/invoices', [
+            'student_id' => $student->id,
+            'school_year_id' => $year->id,
+            'total_amount' => 100,
+            'due_date' => now()->addMonth()->format('Y-m-d'),
+        ])->json('data.id');
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/invoices')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $id);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson("/api/invoices/{$id}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.balance', '100.00');
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson("/api/invoices/{$foreign->id}")
+            ->assertStatus(404);
+    });
+
+    it('cancels an unpaid invoice', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $year = SchoolYear::factory()->create(['school_id' => $school->id]);
+        $student = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
+
+        $id = $this->actingAs($admin, 'sanctum')->postJson('/api/invoices', [
+            'student_id' => $student->id,
+            'school_year_id' => $year->id,
+            'total_amount' => 50,
+            'due_date' => now()->addMonth()->format('Y-m-d'),
+        ])->json('data.id');
+
+        $this->actingAs($admin, 'sanctum')
+            ->postJson("/api/invoices/{$id}/cancel")
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', InvoiceStatus::CANCELLED->value);
+
+        $this->assertDatabaseHas('invoices', ['id' => $id, 'status' => InvoiceStatus::CANCELLED->value]);
+    });
+
+    it('refuses to cancel an invoice that has payments', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $year = SchoolYear::factory()->create(['school_id' => $school->id]);
+        $student = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
+
+        $id = $this->actingAs($admin, 'sanctum')->postJson('/api/invoices', [
+            'student_id' => $student->id,
+            'school_year_id' => $year->id,
+            'total_amount' => 50,
+            'due_date' => now()->addMonth()->format('Y-m-d'),
+        ])->json('data.id');
+
+        $this->actingAs($admin, 'sanctum')->postJson("/api/invoices/{$id}/payments", [
+            'amount' => 10, 'method' => 'cash',
+        ])->assertStatus(201);
+
+        $this->actingAs($admin, 'sanctum')
+            ->postJson("/api/invoices/{$id}/cancel")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['invoice']);
+    });
+
+    it('lists the payments recorded against an invoice', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $year = SchoolYear::factory()->create(['school_id' => $school->id]);
+        $student = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
+
+        $id = $this->actingAs($admin, 'sanctum')->postJson('/api/invoices', [
+            'student_id' => $student->id,
+            'school_year_id' => $year->id,
+            'total_amount' => 50,
+            'due_date' => now()->addMonth()->format('Y-m-d'),
+        ])->json('data.id');
+
+        $this->actingAs($admin, 'sanctum')->postJson("/api/invoices/{$id}/payments", [
+            'amount' => 10, 'method' => 'cash',
+        ])->assertStatus(201);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson("/api/invoices/{$id}/payments")
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.amount', '10.00');
+    });
 });

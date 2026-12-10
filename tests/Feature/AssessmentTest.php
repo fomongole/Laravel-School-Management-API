@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Models\Assessment;
 use App\Models\Enrollment;
 use App\Models\School;
 use App\Models\SchoolClass;
@@ -90,5 +91,66 @@ describe('Assessment & Marking API', function () {
         // Assert our Service caught it
         $response->assertStatus(422)
             ->assertJsonValidationErrors(['marks']);
+    });
+
+    it('lists, shows, updates and deletes assessments', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $year = SchoolYear::factory()->create(['school_id' => $school->id]);
+        $class = SchoolClass::factory()->create(['school_id' => $school->id, 'school_year_id' => $year->id]);
+        $subject = Subject::factory()->create(['school_id' => $school->id]);
+
+        $id = $this->actingAs($admin, 'sanctum')->postJson('/api/assessments', [
+            'school_class_id' => $class->id,
+            'subject_id' => $subject->id,
+            'name' => 'Original',
+            'type' => 'exam',
+            'max_score' => 100,
+            'date' => '2024-06-15',
+        ])->json('data.id');
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/assessments')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data');
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson("/api/assessments/{$id}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.name', 'Original');
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/assessments/{$id}", ['name' => 'Renamed', 'max_score' => 50])
+            ->assertStatus(200)
+            ->assertJsonPath('data.name', 'Renamed')
+            ->assertJsonPath('data.max_score', '50.00');
+
+        $this->actingAs($admin, 'sanctum')
+            ->deleteJson("/api/assessments/{$id}")
+            ->assertStatus(200);
+
+        $this->assertDatabaseMissing('assessments', ['id' => $id]);
+    });
+
+    it('hides another school\'s assessment behind a 404', function () {
+        $school = School::factory()->create();
+        $otherSchool = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $year = SchoolYear::factory()->create(['school_id' => $otherSchool->id]);
+        $class = SchoolClass::factory()->create(['school_id' => $otherSchool->id, 'school_year_id' => $year->id]);
+        $subject = Subject::factory()->create(['school_id' => $otherSchool->id]);
+        $assessment = Assessment::create([
+            'school_id' => $otherSchool->id,
+            'school_class_id' => $class->id,
+            'subject_id' => $subject->id,
+            'name' => 'Foreign',
+            'type' => 'exam',
+            'max_score' => 100,
+            'date' => now()->format('Y-m-d'),
+        ]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson("/api/assessments/{$assessment->id}")
+            ->assertStatus(404);
     });
 });

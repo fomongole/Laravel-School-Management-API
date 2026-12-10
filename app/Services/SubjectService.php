@@ -7,10 +7,14 @@ namespace App\Services;
 use App\Enums\UserRole;
 use App\Models\Subject;
 use App\Models\User;
+use App\Services\Concerns\EnsuresTenantAccess;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Validation\ValidationException;
 
 class SubjectService
 {
+    use EnsuresTenantAccess;
+
     public function getForUser(User $user): LengthAwarePaginator
     {
         $query = Subject::query()->latest();
@@ -33,5 +37,49 @@ class SubjectService
             'name' => $data['name'],
             'code' => $data['code'] ?? null,
         ]);
+    }
+
+    /**
+     * Resolve a subject the acting user may manage, or hide it behind a 404.
+     */
+    public function find(Subject $subject, User $user): Subject
+    {
+        $this->ensureSameTenant($subject, $user);
+
+        return $subject;
+    }
+
+    /**
+     * Update a subject. Only supplied fields are changed.
+     */
+    public function update(Subject $subject, array $data, User $user): Subject
+    {
+        $this->find($subject, $user);
+
+        $subject->update([
+            'name' => $data['name'] ?? $subject->name,
+            'code' => array_key_exists('code', $data) ? $data['code'] : $subject->code,
+        ]);
+
+        return $subject->refresh();
+    }
+
+    /**
+     * Delete a subject that is not referenced by any assessment.
+     *
+     * Deleting a used subject would cascade through assessments and marks, so it is
+     * rejected with a 422 instead.
+     */
+    public function delete(Subject $subject, User $user): void
+    {
+        $this->find($subject, $user);
+
+        if ($subject->assessments()->exists()) {
+            throw ValidationException::withMessages([
+                'subject' => ['This subject is used by assessments and cannot be deleted.'],
+            ]);
+        }
+
+        $subject->delete();
     }
 }

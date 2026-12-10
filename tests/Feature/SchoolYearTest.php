@@ -2,6 +2,7 @@
 
 use App\Enums\UserRole;
 use App\Models\School;
+use App\Models\SchoolClass;
 use App\Models\SchoolYear;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -108,5 +109,58 @@ describe('School Year API', function () {
             'id' => $oldYear->id,
             'is_active' => false,
         ]);
+    });
+
+    it('updates a school year and keeps only one active year per school', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $current = SchoolYear::factory()->create(['school_id' => $school->id, 'name' => '2023/2024', 'is_active' => true]);
+        $target = SchoolYear::factory()->create(['school_id' => $school->id, 'name' => '2024/2025', 'is_active' => false]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/school-years/{$target->id}", [
+                'name' => 'Renamed Year',
+                'is_active' => true,
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('data.name', 'Renamed Year')
+            ->assertJsonPath('data.is_active', true);
+
+        $this->assertDatabaseHas('school_years', ['id' => $current->id, 'is_active' => false]);
+    });
+
+    it('deletes an empty school year', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $year = SchoolYear::factory()->create(['school_id' => $school->id]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->deleteJson("/api/school-years/{$year->id}")
+            ->assertStatus(200);
+
+        $this->assertDatabaseMissing('school_years', ['id' => $year->id]);
+    });
+
+    it('refuses to delete a school year that still has classes', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $year = SchoolYear::factory()->create(['school_id' => $school->id]);
+        SchoolClass::factory()->create(['school_id' => $school->id, 'school_year_id' => $year->id]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->deleteJson("/api/school-years/{$year->id}")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['school_year']);
+    });
+
+    it('hides another school\'s school year behind a 404', function () {
+        $school = School::factory()->create();
+        $otherSchool = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $foreign = SchoolYear::factory()->create(['school_id' => $otherSchool->id]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson("/api/school-years/{$foreign->id}")
+            ->assertStatus(404);
     });
 });

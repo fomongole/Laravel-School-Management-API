@@ -82,4 +82,50 @@ class EnrollmentService
 
         return $query->paginate(10);
     }
+
+    /**
+     * Resolve an enrollment the acting user may manage, or hide it behind a 404.
+     *
+     * Enrollments have no school_id of their own, so tenancy is derived from the student.
+     */
+    public function find(Enrollment $enrollment, User $authUser): Enrollment
+    {
+        $this->ensureSameTenant($enrollment->student, $authUser);
+
+        return $enrollment->load(['student.studentProfile', 'schoolClass', 'schoolYear']);
+    }
+
+    /**
+     * Update an enrollment's lifecycle. Class/year transfers are intentionally not allowed
+     * here: they would break the "one class per student per year" invariant.
+     */
+    public function update(Enrollment $enrollment, array $data, User $authUser): Enrollment
+    {
+        $this->find($enrollment, $authUser);
+
+        $status = $data['status'] ?? $enrollment->status;
+
+        if (! in_array($status, ['active', 'completed', 'withdrawn'], true)) {
+            throw ValidationException::withMessages([
+                'status' => ['The status must be one of: active, completed, withdrawn.'],
+            ]);
+        }
+
+        $enrollment->update([
+            'status' => $status,
+            'enrolled_at' => $data['enrolled_at'] ?? $enrollment->enrolled_at,
+        ]);
+
+        return $enrollment->refresh()->load(['student.studentProfile', 'schoolClass', 'schoolYear']);
+    }
+
+    /**
+     * Remove an enrollment record.
+     */
+    public function delete(Enrollment $enrollment, User $authUser): void
+    {
+        $this->find($enrollment, $authUser);
+
+        $enrollment->delete();
+    }
 }

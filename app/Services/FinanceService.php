@@ -123,13 +123,64 @@ class FinanceService
      */
     public function getForUser(User $authUser): LengthAwarePaginator
     {
-        // Eager load the student to prevent N+1 queries in the table
-        $query = Invoice::with('student')->latest();
+        // Eager load the student (and profile) to prevent N+1 queries in the table.
+        $query = Invoice::with('student.studentProfile')->latest();
 
         if ($authUser->role !== UserRole::SUPER_ADMIN) {
             $query->where('school_id', $authUser->school_id);
         }
 
         return $query->paginate(10);
+    }
+
+    /**
+     * Resolve an invoice the acting user may see, or hide it behind a 404.
+     */
+    public function find(Invoice $invoice, User $authUser): Invoice
+    {
+        $this->ensureSameTenant($invoice, $authUser);
+
+        return $invoice->load(['student.studentProfile', 'payments']);
+    }
+
+    /**
+     * Cancel an invoice that has no recorded payments.
+     *
+     * Payments are money-in records, so an invoice with any payment cannot simply be
+     * cancelled; the payment would need to be reversed first (not implemented yet).
+     */
+    public function cancel(Invoice $invoice, User $authUser): Invoice
+    {
+        $this->ensureSameTenant($invoice, $authUser);
+
+        return DB::transaction(function () use ($invoice) {
+            $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+
+            if ($invoice->status === InvoiceStatus::CANCELLED) {
+                throw ValidationException::withMessages([
+                    'invoice' => ['This invoice is already cancelled.'],
+                ]);
+            }
+
+            if (bccomp((string) $invoice->amount_paid, '0', 2) === 1) {
+                throw ValidationException::withMessages([
+                    'invoice' => ['An invoice with recorded payments cannot be cancelled.'],
+                ]);
+            }
+
+            $invoice->update(['status' => InvoiceStatus::CANCELLED]);
+
+            return $invoice->refresh()->load('student');
+        });
+    }
+
+    /**
+     * Paginate the payments recorded against an invoice.
+     */
+    public function payments(Invoice $invoice, User $authUser): LengthAwarePaginator
+    {
+        $this->ensureSameTenant($invoice, $authUser);
+
+        return $invoice->payments()->latest()->paginate(15);
     }
 }

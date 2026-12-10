@@ -108,4 +108,82 @@ describe('Parent onboarding API', function () {
             StudentAbsentNotification::class
         );
     });
+
+    it('lists only parents in the admin\'s school', function () {
+        $schoolA = School::factory()->create();
+        $schoolB = School::factory()->create();
+        $adminA = User::factory()->create(['school_id' => $schoolA->id, 'role' => UserRole::ADMIN]);
+
+        User::factory()->create(['school_id' => $schoolA->id, 'role' => UserRole::PARENT, 'name' => 'Mine']);
+        User::factory()->create(['school_id' => $schoolB->id, 'role' => UserRole::PARENT, 'name' => 'Other']);
+
+        $this->actingAs($adminA, 'sanctum')
+            ->getJson('/api/parents')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.name', 'Mine');
+    });
+
+    it('updates a parent and replaces linked children', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $parent = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::PARENT]);
+        $parent->parentProfile()->create(['school_id' => $school->id, 'phone' => '0700']);
+        $first = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
+        $second = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
+        $parent->children()->attach($first->id);
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/parents/{$parent->id}", [
+                'name' => 'Updated Parent',
+                'phone' => '0711',
+                'student_ids' => [$second->id],
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('data.name', 'Updated Parent')
+            ->assertJsonPath('data.phone', '0711')
+            ->assertJsonPath('data.children.0.id', $second->id);
+
+        $this->assertDatabaseMissing('parent_student', ['parent_id' => $parent->id, 'student_id' => $first->id]);
+        $this->assertDatabaseHas('parent_student', ['parent_id' => $parent->id, 'student_id' => $second->id]);
+    });
+
+    it('unlinks a student without deleting either account', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $parent = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::PARENT]);
+        $student = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
+        $parent->children()->attach($student->id);
+
+        $this->actingAs($admin, 'sanctum')
+            ->deleteJson("/api/parents/{$parent->id}/students", ['student_ids' => [$student->id]])
+            ->assertStatus(200);
+
+        $this->assertDatabaseMissing('parent_student', ['parent_id' => $parent->id, 'student_id' => $student->id]);
+        $this->assertDatabaseHas('users', ['id' => $parent->id]);
+        $this->assertDatabaseHas('users', ['id' => $student->id]);
+    });
+
+    it('deletes a parent', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $parent = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::PARENT]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->deleteJson("/api/parents/{$parent->id}")
+            ->assertStatus(200);
+
+        $this->assertDatabaseMissing('users', ['id' => $parent->id]);
+    });
+
+    it('hides another school\'s parent behind a 404', function () {
+        $school = School::factory()->create();
+        $otherSchool = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $foreign = User::factory()->create(['school_id' => $otherSchool->id, 'role' => UserRole::PARENT]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson("/api/parents/{$foreign->id}")
+            ->assertStatus(404);
+    });
 });

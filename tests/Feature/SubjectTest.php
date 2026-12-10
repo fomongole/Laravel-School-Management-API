@@ -1,7 +1,10 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Models\Assessment;
 use App\Models\School;
+use App\Models\SchoolClass;
+use App\Models\SchoolYear;
 use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -88,5 +91,63 @@ describe('Subject API', function () {
         // Assert validation fails
         $response->assertStatus(422)
             ->assertJsonValidationErrors(['name']);
+    });
+
+    it('updates a subject', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $subject = Subject::factory()->create(['school_id' => $school->id, 'name' => 'Old', 'code' => 'OLD']);
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/subjects/{$subject->id}", ['name' => 'New', 'code' => 'NEW'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.name', 'New')
+            ->assertJsonPath('data.code', 'NEW');
+    });
+
+    it('deletes an unused subject', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $subject = Subject::factory()->create(['school_id' => $school->id]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->deleteJson("/api/subjects/{$subject->id}")
+            ->assertStatus(200);
+
+        $this->assertDatabaseMissing('subjects', ['id' => $subject->id]);
+    });
+
+    it('refuses to delete a subject used by an assessment', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $year = SchoolYear::factory()->create(['school_id' => $school->id]);
+        $class = SchoolClass::factory()->create(['school_id' => $school->id, 'school_year_id' => $year->id]);
+        $subject = Subject::factory()->create(['school_id' => $school->id]);
+
+        Assessment::create([
+            'school_id' => $school->id,
+            'school_class_id' => $class->id,
+            'subject_id' => $subject->id,
+            'name' => 'Test',
+            'type' => 'exam',
+            'max_score' => 100,
+            'date' => now()->format('Y-m-d'),
+        ]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->deleteJson("/api/subjects/{$subject->id}")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['subject']);
+    });
+
+    it('hides another school\'s subject behind a 404', function () {
+        $school = School::factory()->create();
+        $otherSchool = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $foreign = Subject::factory()->create(['school_id' => $otherSchool->id]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson("/api/subjects/{$foreign->id}")
+            ->assertStatus(404);
     });
 });

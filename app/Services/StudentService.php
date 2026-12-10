@@ -8,6 +8,7 @@ use App\Enums\UserRole;
 use App\Models\User;
 use App\Services\Concerns\EnsuresTenantAccess;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
 class StudentService
@@ -61,35 +62,57 @@ class StudentService
     }
 
     /**
-     * Update an existing student.
-     *
-     * The password is only changed when explicitly provided, so the UI can offer an
-     * optional "leave blank to keep" field without wiping credentials.
+     * Resolve a student that the acting user is allowed to see, or hide it behind a 404.
      */
-    public function update(User $student, array $data, User $authUser): User
+    public function find(User $student, User $authUser): User
     {
         $this->ensureSameTenant($student, $authUser);
 
+        if ($student->role !== UserRole::STUDENT) {
+            throw (new ModelNotFoundException)->setModel(User::class, [$student->getKey()]);
+        }
+
+        return $student->load('studentProfile');
+    }
+
+    /**
+     * Update an existing student.
+     *
+     * Only the supplied fields are touched, so PATCH requests (and the UI's optional
+     * "leave blank to keep" password field) never wipe data that was not sent.
+     */
+    public function update(User $student, array $data, User $authUser): User
+    {
+        $this->find($student, $authUser);
+
         return DB::transaction(function () use ($student, $data) {
-            $userData = [
-                'name' => $data['name'],
-                'email' => $data['email'],
-            ];
+            $userData = [];
+
+            foreach (['name', 'email'] as $field) {
+                if (array_key_exists($field, $data)) {
+                    $userData[$field] = $data[$field];
+                }
+            }
 
             // Only touch the password when a new one is supplied (hashed by the model cast).
             if (! empty($data['password'])) {
                 $userData['password'] = $data['password'];
             }
 
-            $student->update($userData);
+            if ($userData !== []) {
+                $student->update($userData);
+            }
 
-            if ($student->studentProfile) {
-                $student->studentProfile->update([
-                    'admission_no' => $data['admission_no'],
-                    'date_of_birth' => $data['date_of_birth'],
-                    'guardian_name' => $data['guardian_name'],
-                    'guardian_phone' => $data['guardian_phone'],
-                ]);
+            $profileData = [];
+
+            foreach (['admission_no', 'date_of_birth', 'guardian_name', 'guardian_phone'] as $field) {
+                if (array_key_exists($field, $data)) {
+                    $profileData[$field] = $data[$field];
+                }
+            }
+
+            if ($profileData !== [] && $student->studentProfile) {
+                $student->studentProfile->update($profileData);
             }
 
             return $student->load('studentProfile');
@@ -102,7 +125,7 @@ class StudentService
      */
     public function delete(User $student, User $authUser): void
     {
-        $this->ensureSameTenant($student, $authUser);
+        $this->find($student, $authUser);
 
         $student->delete();
     }

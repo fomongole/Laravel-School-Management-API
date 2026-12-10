@@ -20,7 +20,10 @@ Route::post('/logout', function () {
 Route::middleware('auth')->group(function () {
     Route::livewire('/dashboard', 'pages::⚡dashboard')->name('dashboard');
     Route::livewire('/school-years', 'pages::⚡manage-school-years')->name('school-years');
+    Route::livewire('/subjects', 'pages::⚡manage-subjects')->name('subjects');
     Route::livewire('/students', 'pages::⚡manage-students')->name('students');
+    Route::livewire('/teachers', 'pages::⚡manage-teachers')->name('teachers');
+    Route::livewire('/parents', 'pages::⚡manage-parents')->name('parents');
     Route::livewire('/classes', 'pages::⚡manage-classes')->name('classes');
     Route::livewire('/enrollments', 'pages::⚡manage-enrollments')->name('enrollments');
     Route::livewire('/attendance', 'pages::⚡manage-attendance')->name('attendance');

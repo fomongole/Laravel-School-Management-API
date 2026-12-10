@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Models\Enrollment;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\SchoolYear;
@@ -85,5 +86,55 @@ describe('Enrollment API', function () {
         // Duplicate enrollment is a client error, not a server error.
         $response->assertStatus(422)
             ->assertJsonValidationErrors(['student_id']);
+    });
+
+    it('shows, updates and deletes an enrollment', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $year = SchoolYear::factory()->create(['school_id' => $school->id]);
+        $class = SchoolClass::factory()->create(['school_id' => $school->id, 'school_year_id' => $year->id]);
+        $student = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
+
+        $id = $this->actingAs($admin, 'sanctum')->postJson('/api/enrollments', [
+            'student_id' => $student->id,
+            'school_class_id' => $class->id,
+            'school_year_id' => $year->id,
+        ])->json('data.id');
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson("/api/enrollments/{$id}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.id', $id);
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/enrollments/{$id}", ['status' => 'withdrawn'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'withdrawn');
+
+        $this->actingAs($admin, 'sanctum')
+            ->deleteJson("/api/enrollments/{$id}")
+            ->assertStatus(200);
+
+        $this->assertDatabaseMissing('enrollments', ['id' => $id]);
+    });
+
+    it('hides another school\'s enrollment behind a 404', function () {
+        $school = School::factory()->create();
+        $otherSchool = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $year = SchoolYear::factory()->create(['school_id' => $otherSchool->id]);
+        $class = SchoolClass::factory()->create(['school_id' => $otherSchool->id, 'school_year_id' => $year->id]);
+        $student = User::factory()->create(['school_id' => $otherSchool->id, 'role' => UserRole::STUDENT]);
+        $enrollment = Enrollment::create([
+            'student_id' => $student->id,
+            'school_class_id' => $class->id,
+            'school_year_id' => $year->id,
+            'enrolled_at' => now(),
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson("/api/enrollments/{$enrollment->id}")
+            ->assertStatus(404);
     });
 });

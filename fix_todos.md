@@ -173,3 +173,40 @@ Legend: **P0** = release blocker, **P1** = high, **P2** = medium, **P3** = craft
 - [x] Concurrent/partial payments cannot overpay (lock + money math).
 - [x] Duplicate enrollment returns `422`.
 - [x] `pint --test` and `php artisan test` run in CI.
+
+---
+
+## CRUD completion pass (2026-12-09)
+
+Follow-up audit found the API was create + list only: no `PUT/PATCH/DELETE`, no show endpoints,
+and several modules had no admin UI. This pass completed the CRUD surface without touching Auth.
+
+> Current baseline: `php artisan test` → **107 passed / 296 assertions**. `vendor/bin/pint --test` → **passing**.
+
+### API
+
+- [x] Students: `GET /students`, `GET /students/{student}`, `PATCH /students/{student}`, `DELETE /students/{student}`.
+- [x] Teachers: list/show/update/delete + `UpdateTeacherRequest`.
+- [x] School years / subjects / classes: show/update/delete, with delete guards when classes, enrollments or assessments still reference the record.
+- [x] Parents: list/show/update/delete, plus `DELETE /parents/{parent}/students` to unlink children.
+- [x] Enrollments: list/show/update (`active` / `completed` / `withdrawn`) and delete.
+- [x] Assessments: list/show/update/delete; moving an assessment that already has marks is rejected.
+- [x] Invoices: list/show/cancel + `GET /invoices/{invoice}/payments`; `CANCELLED` is now reachable and unpaid-only.
+- [x] Added `InvoiceResource` and `PaymentResource`.
+
+### Authorization
+
+- [x] Added `App\Http\Controllers\Concerns\AuthorizesRoles` for controller actions without a FormRequest.
+- [x] Destructive and money-moving endpoints are admin-only; reads are limited to staff (teachers for academic data, admins for finance/parent directories).
+- [x] Cross-tenant access still returns `404` via `EnsuresTenantAccess`; role failures return `403`.
+
+### Admin UI
+
+- [x] New pages: Subjects, Teachers, Parents (full create/edit/delete, child linking).
+- [x] School years, classes, enrollments, assessments and invoices now expose edit/delete/withdraw/cancel actions.
+- [x] Sidebar links added for the new pages.
+- [x] Added `tests/Feature/AdminUiTest.php` to render every admin page with and without records.
+
+### Tests
+
+- [x] Feature coverage for every new endpoint, tenant-hiding path and role denial (`WriteAuthorizationTest`).

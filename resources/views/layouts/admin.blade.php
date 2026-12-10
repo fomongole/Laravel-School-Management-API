@@ -27,6 +27,18 @@
             <a href="/students" class="block px-4 py-2 rounded-lg text-sm font-medium {{ request()->is('students') ? 'bg-indigo-50 text-indigo-700' : 'text-gray-700 hover:bg-gray-100' }}">
                 Students
             </a>
+            <!-- Teachers Link -->
+            <a href="/teachers" class="block px-4 py-2 rounded-lg text-sm font-medium {{ request()->is('teachers') ? 'bg-indigo-50 text-indigo-700' : 'text-gray-700 hover:bg-gray-100' }}">
+                Teachers
+            </a>
+            <!-- Parents Link -->
+            <a href="/parents" class="block px-4 py-2 rounded-lg text-sm font-medium {{ request()->is('parents') ? 'bg-indigo-50 text-indigo-700' : 'text-gray-700 hover:bg-gray-100' }}">
+                Parents
+            </a>
+            <!-- Subjects Link -->
+            <a href="/subjects" class="block px-4 py-2 rounded-lg text-sm font-medium {{ request()->is('subjects') ? 'bg-indigo-50 text-indigo-700' : 'text-gray-700 hover:bg-gray-100' }}">
+                Subjects
+            </a>
             <!-- Classes Link -->
             <a href="/classes" class="block px-4 py-2 rounded-lg text-sm font-medium {{ request()->is('classes') ? 'bg-indigo-50 text-indigo-700' : 'text-gray-700 hover:bg-gray-100' }}">
                 Classes

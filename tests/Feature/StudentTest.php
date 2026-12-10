@@ -41,4 +41,80 @@ describe('Student Onboarding API', function () {
             'guardian_name' => 'Mr. Student',
         ]);
     });
+
+    it('lists only students belonging to the admin\'s school', function () {
+        $schoolA = School::factory()->create();
+        $schoolB = School::factory()->create();
+        $adminA = User::factory()->create(['school_id' => $schoolA->id, 'role' => UserRole::ADMIN]);
+
+        User::factory()->create(['school_id' => $schoolA->id, 'role' => UserRole::STUDENT, 'name' => 'Mine']);
+        User::factory()->create(['school_id' => $schoolB->id, 'role' => UserRole::STUDENT, 'name' => 'Other']);
+
+        $this->actingAs($adminA, 'sanctum')
+            ->getJson('/api/students')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.name', 'Mine');
+    });
+
+    it('shows a student in the same school', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $student = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson("/api/students/{$student->id}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.id', $student->id);
+    });
+
+    it('hides another school\'s student behind a 404', function () {
+        $school = School::factory()->create();
+        $otherSchool = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $foreign = User::factory()->create(['school_id' => $otherSchool->id, 'role' => UserRole::STUDENT]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson("/api/students/{$foreign->id}")
+            ->assertStatus(404);
+    });
+
+    it('updates only the supplied student fields', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $student = User::factory()->create([
+            'school_id' => $school->id,
+            'role' => UserRole::STUDENT,
+            'name' => 'Old Name',
+            'email' => 'old@student.com',
+        ]);
+        $student->studentProfile()->create([
+            'school_id' => $school->id,
+            'admission_no' => 'ADM-OLD',
+            'date_of_birth' => '2010-01-01',
+            'guardian_name' => 'Guardian',
+            'guardian_phone' => '0700000000',
+        ]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/students/{$student->id}", ['name' => 'New Name'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.name', 'New Name')
+            ->assertJsonPath('data.email', 'old@student.com')
+            ->assertJsonPath('data.admission_no', 'ADM-OLD');
+
+        $this->assertDatabaseHas('users', ['id' => $student->id, 'name' => 'New Name', 'email' => 'old@student.com']);
+    });
+
+    it('deletes a student', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $student = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->deleteJson("/api/students/{$student->id}")
+            ->assertStatus(200);
+
+        $this->assertDatabaseMissing('users', ['id' => $student->id]);
+    });
 });

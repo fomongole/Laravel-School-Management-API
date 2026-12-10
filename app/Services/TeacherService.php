@@ -6,10 +6,15 @@ namespace App\Services;
 
 use App\Enums\UserRole;
 use App\Models\User;
+use App\Services\Concerns\EnsuresTenantAccess;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
 class TeacherService
 {
+    use EnsuresTenantAccess;
+
     public function create(array $data, User $authUser): User
     {
         return DB::transaction(function () use ($data, $authUser) {
@@ -17,16 +22,16 @@ class TeacherService
                 ? $data['school_id']
                 : $authUser->school_id;
 
-            // 1. Create the User
+            // 1. Create the User (auth identity). Password is hashed by the model cast.
             $user = User::create([
                 'school_id' => $schoolId,
                 'name' => $data['name'],
                 'email' => $data['email'],
-                'password' => $data['password'], // Automatically hashed via Model cast
+                'password' => $data['password'],
                 'role' => UserRole::TEACHER,
             ]);
 
-            // 2. Create the Teacher Profile
+            // 2. Create the Teacher Profile in the same transaction.
             $user->teacherProfile()->create([
                 'school_id' => $schoolId,
                 'employee_no' => $data['employee_no'],
@@ -34,7 +39,87 @@ class TeacherService
                 'qualification' => $data['qualification'] ?? null,
             ]);
 
-            return $user->load('teacherProfile'); // Eager load profile for the resource
+            return $user->load('teacherProfile');
         });
+    }
+
+    /**
+     * Fetch paginated teachers for the authenticated user's school.
+     */
+    public function getForUser(User $authUser): LengthAwarePaginator
+    {
+        $query = User::with('teacherProfile')
+            ->where('role', UserRole::TEACHER)
+            ->latest();
+
+        if ($authUser->role !== UserRole::SUPER_ADMIN) {
+            $query->where('school_id', $authUser->school_id);
+        }
+
+        return $query->paginate(10);
+    }
+
+    /**
+     * Resolve a teacher the acting user may manage, or hide it behind a 404.
+     */
+    public function find(User $teacher, User $authUser): User
+    {
+        $this->ensureSameTenant($teacher, $authUser);
+
+        if ($teacher->role !== UserRole::TEACHER) {
+            throw (new ModelNotFoundException)->setModel(User::class, [$teacher->getKey()]);
+        }
+
+        return $teacher->load('teacherProfile');
+    }
+
+    /**
+     * Update a teacher. Only supplied fields are changed; the password is optional.
+     */
+    public function update(User $teacher, array $data, User $authUser): User
+    {
+        $this->find($teacher, $authUser);
+
+        return DB::transaction(function () use ($teacher, $data) {
+            $userData = [];
+
+            foreach (['name', 'email'] as $field) {
+                if (array_key_exists($field, $data)) {
+                    $userData[$field] = $data[$field];
+                }
+            }
+
+            if (! empty($data['password'])) {
+                $userData['password'] = $data['password'];
+            }
+
+            if ($userData !== []) {
+                $teacher->update($userData);
+            }
+
+            $profileData = [];
+
+            foreach (['employee_no', 'hire_date', 'qualification'] as $field) {
+                if (array_key_exists($field, $data)) {
+                    $profileData[$field] = $data[$field];
+                }
+            }
+
+            if ($profileData !== [] && $teacher->teacherProfile) {
+                $teacher->teacherProfile->update($profileData);
+            }
+
+            return $teacher->load('teacherProfile');
+        });
+    }
+
+    /**
+     * Delete a teacher. The profile is removed by the foreign-key cascade.
+     */
+    public function delete(User $teacher, User $authUser): void
+    {
+        $this->find($teacher, $authUser);
+
+        $teacher->delete();
     }
 }

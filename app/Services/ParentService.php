@@ -7,6 +7,8 @@ namespace App\Services;
 use App\Enums\UserRole;
 use App\Models\User;
 use App\Services\Concerns\EnsuresTenantAccess;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -69,6 +71,104 @@ class ParentService
         $parent->children()->syncWithoutDetaching($studentIds);
 
         return $parent->load(['parentProfile', 'children.studentProfile']);
+    }
+
+    /**
+     * Fetch paginated parents for the authenticated user's school.
+     */
+    public function getForUser(User $authUser): LengthAwarePaginator
+    {
+        $query = User::with(['parentProfile', 'children.studentProfile'])
+            ->where('role', UserRole::PARENT)
+            ->latest();
+
+        if ($authUser->role !== UserRole::SUPER_ADMIN) {
+            $query->where('school_id', $authUser->school_id);
+        }
+
+        return $query->paginate(10);
+    }
+
+    /**
+     * Resolve a parent the acting user may manage, or hide it behind a 404.
+     */
+    public function find(User $parent, User $authUser): User
+    {
+        $this->ensureSameTenant($parent, $authUser);
+
+        if ($parent->role !== UserRole::PARENT) {
+            throw (new ModelNotFoundException)->setModel(User::class, [$parent->getKey()]);
+        }
+
+        return $parent->load(['parentProfile', 'children.studentProfile']);
+    }
+
+    /**
+     * Update a parent and, when `student_ids` is present, replace the linked children.
+     */
+    public function update(User $parent, array $data, User $authUser): User
+    {
+        $this->find($parent, $authUser);
+
+        return DB::transaction(function () use ($parent, $data) {
+            $userData = [];
+
+            foreach (['name', 'email'] as $field) {
+                if (array_key_exists($field, $data)) {
+                    $userData[$field] = $data[$field];
+                }
+            }
+
+            if (! empty($data['password'])) {
+                $userData['password'] = $data['password'];
+            }
+
+            if ($userData !== []) {
+                $parent->update($userData);
+            }
+
+            $profileData = [];
+
+            foreach (['phone', 'occupation', 'relationship'] as $field) {
+                if (array_key_exists($field, $data)) {
+                    $profileData[$field] = $data[$field];
+                }
+            }
+
+            if ($profileData !== [] && $parent->parentProfile) {
+                $parent->parentProfile->update($profileData);
+            }
+
+            if (array_key_exists('student_ids', $data)) {
+                $studentIds = $data['student_ids'] ?? [];
+                $this->assertStudentsBelongToSchool($studentIds, (int) $parent->school_id);
+                $parent->children()->sync($studentIds);
+            }
+
+            return $parent->load(['parentProfile', 'children.studentProfile']);
+        });
+    }
+
+    /**
+     * Unlink one or more children from a parent (the students themselves are untouched).
+     */
+    public function unlinkStudents(User $parent, array $studentIds, User $authUser): User
+    {
+        $this->find($parent, $authUser);
+
+        $parent->children()->detach($studentIds);
+
+        return $parent->load(['parentProfile', 'children.studentProfile']);
+    }
+
+    /**
+     * Delete a parent account. Pivot links are removed by the foreign-key cascade.
+     */
+    public function delete(User $parent, User $authUser): void
+    {
+        $this->find($parent, $authUser);
+
+        $parent->delete();
     }
 
     /**

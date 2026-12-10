@@ -187,4 +187,17 @@ new #[Layout('layouts.admin')] class extends Component {
         </table>
         <div class="px-6 py-4 border-t border-gray-200">{{ $students->links() }}</div>
     </div>
+
+    @if($confirmingDeletionId)
+        <div class="fixed inset-0 bg-gray-900/50 flex items-center justify-center z-50">
+            <div class="bg-white rounded-lg shadow-xl p-6 max-w-sm w-full">
+                <h3 class="text-lg font-medium text-gray-900 mb-2">Delete student?</h3>
+                <p class="text-sm text-gray-500 mb-6">This permanently removes the student account, profile, enrollments, marks and attendance history.</p>
+                <div class="flex justify-end space-x-3">
+                    <button wire:click="$set('confirmingDeletionId', null)" class="px-4 py-2 text-sm text-gray-600 hover:text-gray-900">Cancel</button>
+                    <button wire:click="delete" class="px-4 py-2 text-sm bg-red-600 text-white rounded-md hover:bg-red-700">Delete</button>
+                </div>
+            </div>
+        </div>
+    @endif
 </div>

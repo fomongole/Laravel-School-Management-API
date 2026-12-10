@@ -54,4 +54,62 @@ class SchoolClassService
             'name' => $data['name'],
         ]);
     }
+
+    /**
+     * Resolve a class the acting user may manage, or hide it behind a 404.
+     */
+    public function find(SchoolClass $schoolClass, User $user): SchoolClass
+    {
+        $this->ensureSameTenant($schoolClass, $user);
+
+        return $schoolClass->load('schoolYear');
+    }
+
+    /**
+     * Update a class. Moving a class to another year is blocked once it has enrollments,
+     * because the enrollments would then point at a class from a different year.
+     */
+    public function update(SchoolClass $schoolClass, array $data, User $user): SchoolClass
+    {
+        $this->find($schoolClass, $user);
+
+        $schoolYearId = (int) ($data['school_year_id'] ?? $schoolClass->school_year_id);
+        $schoolYear = SchoolYear::findOrFail($schoolYearId);
+        $this->ensureSameTenant($schoolYear, $user);
+
+        if ((int) $schoolYear->school_id !== (int) $schoolClass->school_id) {
+            throw ValidationException::withMessages([
+                'school_year_id' => ['The selected school year does not belong to the class\'s school.'],
+            ]);
+        }
+
+        if ($schoolYearId !== (int) $schoolClass->school_year_id && $schoolClass->enrollments()->exists()) {
+            throw ValidationException::withMessages([
+                'school_year_id' => ['You cannot move a class that already has enrollments to another year.'],
+            ]);
+        }
+
+        $schoolClass->update([
+            'school_year_id' => $schoolYearId,
+            'name' => $data['name'] ?? $schoolClass->name,
+        ]);
+
+        return $schoolClass->refresh()->load('schoolYear');
+    }
+
+    /**
+     * Delete a class that has no enrollments or assessments.
+     */
+    public function delete(SchoolClass $schoolClass, User $user): void
+    {
+        $this->find($schoolClass, $user);
+
+        if ($schoolClass->enrollments()->exists() || $schoolClass->assessments()->exists()) {
+            throw ValidationException::withMessages([
+                'school_class' => ['This class still has enrollments or assessments and cannot be deleted.'],
+            ]);
+        }
+
+        $schoolClass->delete();
+    }
 }
