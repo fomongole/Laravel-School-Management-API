@@ -1,19 +1,22 @@
 <?php
 
-use Livewire\Component;
-use Livewire\Attributes\Layout;
+use App\Enums\AttendanceStatus;
+use App\Enums\UserRole;
+use App\Models\AttendanceRecord;
+use App\Models\User;
 use App\Services\AttendanceService;
 use App\Services\SchoolClassService;
-use App\Models\User;
-use App\Models\AttendanceRecord;
-use App\Enums\UserRole;
-use App\Enums\AttendanceStatus;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
 
-new #[Layout('layouts.admin')] class extends Component {
-
+new #[Layout('layouts.admin')] class extends Component
+{
     public $date;
+
     public $school_class_id = '';
+
     public $attendance = []; // Array to hold [student_id => status]
+
     public $students = [];
 
     public function mount()
@@ -36,9 +39,10 @@ new #[Layout('layouts.admin')] class extends Component {
 
     public function loadStudents()
     {
-        if (!$this->school_class_id || !$this->date) {
+        if (! $this->school_class_id || ! $this->date) {
             $this->students = [];
             $this->attendance = [];
+
             return;
         }
 
@@ -75,14 +79,16 @@ new #[Layout('layouts.admin')] class extends Component {
 
     public function save(AttendanceService $service)
     {
-        if (empty($this->attendance) || !$this->school_class_id) return;
+        if (empty($this->attendance) || ! $this->school_class_id) {
+            return;
+        }
 
         try {
             $records = [];
             foreach ($this->attendance as $studentId => $status) {
                 $records[] = [
                     'student_id' => $studentId,
-                    'status' => $status
+                    'status' => $status,
                 ];
             }
 
@@ -95,8 +101,8 @@ new #[Layout('layouts.admin')] class extends Component {
 
             session()->flash('message', 'Attendance saved successfully.');
 
-        } catch (\Exception $e) {
-            session()->flash('error', 'Error saving attendance: ' . $e->getMessage());
+        } catch (Exception $e) {
+            session()->flash('error', 'Error saving attendance: '.$e->getMessage());
         }
     }
 

@@ -1,25 +1,34 @@
 <?php
 
-use Livewire\Component;
-use Livewire\Attributes\Layout;
-use Livewire\WithPagination;
-use App\Services\StudentService;
-use App\Models\User;
 use App\Enums\UserRole;
+use App\Models\User;
+use App\Services\StudentService;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+use Livewire\WithPagination;
 
-new #[Layout('layouts.admin')] class extends Component {
+new #[Layout('layouts.admin')] class extends Component
+{
     use WithPagination;
 
     public $name = '';
+
     public $email = '';
+
     public $password = '';
+
     public $admission_no = '';
+
     public $date_of_birth = '';
+
     public $guardian_name = '';
+
     public $guardian_phone = '';
 
     public $editingStudentId = null;
+
     public $confirmingDeletionId = null;
 
     protected function rules()
@@ -37,7 +46,7 @@ new #[Layout('layouts.admin')] class extends Component {
             ->ignore($profileId);
 
         $emailRule = $this->editingStudentId
-            ? 'required|email|unique:users,email,' . $this->editingStudentId
+            ? 'required|email|unique:users,email,'.$this->editingStudentId
             : 'required|email|unique:users,email';
 
         return [
@@ -70,7 +79,7 @@ new #[Layout('layouts.admin')] class extends Component {
                 $this->reset(['name', 'email', 'password', 'admission_no', 'date_of_birth', 'guardian_name', 'guardian_phone']);
                 session()->flash('message', 'Student onboarded successfully.');
             }
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             foreach ($e->errors() as $field => $messages) {
                 $this->addError($field, $messages[0]);
             }
@@ -102,7 +111,10 @@ new #[Layout('layouts.admin')] class extends Component {
         $this->resetValidation();
     }
 
-    public function confirmDelete($id) { $this->confirmingDeletionId = $id; }
+    public function confirmDelete($id)
+    {
+        $this->confirmingDeletionId = $id;
+    }
 
     public function delete(StudentService $service)
     {

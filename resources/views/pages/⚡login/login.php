@@ -1,12 +1,14 @@
 <?php
 
-use Livewire\Component;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
+use Livewire\Component;
 
-new class extends Component {
+new class extends Component
+{
     public $email = '';
+
     public $password = '';
 
     protected $rules = [

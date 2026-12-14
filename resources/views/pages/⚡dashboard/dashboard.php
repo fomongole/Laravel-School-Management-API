@@ -1,13 +1,14 @@
 <?php
 
-use Livewire\Component;
-use Livewire\Attributes\Layout;
-use App\Models\User;
+use App\Enums\UserRole;
 use App\Models\SchoolClass;
 use App\Models\Subject;
-use App\Enums\UserRole;
+use App\Models\User;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
 
-new #[Layout('layouts.admin')] class extends Component {
+new #[Layout('layouts.admin')] class extends Component
+{
     public function render()
     {
         $user = auth()->user();

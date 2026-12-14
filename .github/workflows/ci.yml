@@ -9,6 +9,30 @@ jobs:
   tests:
     runs-on: ubuntu-latest
 
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: school_management
+          MYSQL_USER: school_management
+          MYSQL_PASSWORD: school-management-local
+          MYSQL_ROOT_PASSWORD: local-mysql-root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --host=127.0.0.1 --user=root --password=local-mysql-root --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: school_management
+      DB_USERNAME: school_management
+      DB_PASSWORD: school-management-local
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -17,7 +41,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: mbstring, pdo_sqlite, sqlite3, bcmath
+          extensions: mbstring, pdo_mysql, bcmath
           coverage: none
 
       - name: Setup Node
@@ -39,7 +63,6 @@ jobs:
         run: |
           cp .env.example .env
           php artisan key:generate
-          touch database/database.sqlite
 
       - name: Run migrations
         run: php artisan migrate --force

@@ -1,27 +1,35 @@
 <?php
 
-use Livewire\Component;
-use Livewire\Attributes\Layout;
-use Livewire\WithPagination;
+use App\Enums\UserRole;
+use App\Models\Invoice;
+use App\Models\User;
 use App\Services\FinanceService;
 use App\Services\SchoolYearService;
-use App\Models\User;
-use App\Models\Invoice;
-use App\Enums\UserRole;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+use Livewire\WithPagination;
 
-new #[Layout('layouts.admin')] class extends Component {
+new #[Layout('layouts.admin')] class extends Component
+{
     use WithPagination;
 
     // Invoice Creation
     public $student_id = '';
+
     public $school_year_id = '';
+
     public $total_amount = '';
+
     public $due_date = '';
 
     // Payment Recording
     public $selectedInvoice = null;
+
     public $payment_amount = '';
+
     public $payment_method = 'cash';
+
     public $payment_reference = '';
 
     public function mount()
@@ -50,7 +58,7 @@ new #[Layout('layouts.admin')] class extends Component {
 
             $this->reset(['student_id', 'school_year_id', 'total_amount']);
             session()->flash('message', 'Invoice generated successfully.');
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             foreach ($e->errors() as $field => $messages) {
                 $this->addError($field, $messages[0]);
             }
@@ -87,7 +95,7 @@ new #[Layout('layouts.admin')] class extends Component {
             session()->flash('message', 'Payment recorded successfully.');
             $this->cancelPayment();
 
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             $this->addError('payment_amount', $e->validator->errors()->first());
         }
     }
@@ -106,7 +114,7 @@ new #[Layout('layouts.admin')] class extends Component {
         try {
             $service->cancel($invoice, auth()->user());
             session()->flash('message', 'Invoice cancelled.');
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             session()->flash('error', $e->validator->errors()->first('invoice'));
         }
     }

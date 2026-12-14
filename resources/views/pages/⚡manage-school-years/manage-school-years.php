@@ -1,21 +1,27 @@
 <?php
 
-use Livewire\Component;
-use Livewire\Attributes\Layout;
-use Livewire\WithPagination;
-use App\Services\SchoolYearService;
 use App\Models\SchoolYear;
+use App\Services\SchoolYearService;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+use Livewire\WithPagination;
 
-new #[Layout('layouts.admin')] class extends Component {
+new #[Layout('layouts.admin')] class extends Component
+{
     use WithPagination;
 
     public $name = '';
+
     public $start_date = '';
+
     public $end_date = '';
+
     public $is_active = false;
 
     public $editingYearId = null;
+
     public $confirmingDeletionId = null;
 
     protected function rules()
@@ -48,7 +54,7 @@ new #[Layout('layouts.admin')] class extends Component {
                 $this->reset(['name', 'start_date', 'end_date', 'is_active']);
                 session()->flash('message', 'School Year created successfully.');
             }
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             foreach ($e->errors() as $field => $messages) {
                 $this->addError($field, $messages[0]);
             }
@@ -72,9 +78,15 @@ new #[Layout('layouts.admin')] class extends Component {
         $this->resetValidation();
     }
 
-    public function confirmDelete($id) { $this->confirmingDeletionId = $id; }
+    public function confirmDelete($id)
+    {
+        $this->confirmingDeletionId = $id;
+    }
 
-    public function cancelDelete() { $this->confirmingDeletionId = null; }
+    public function cancelDelete()
+    {
+        $this->confirmingDeletionId = null;
+    }
 
     public function delete(SchoolYearService $service)
     {
@@ -83,7 +95,7 @@ new #[Layout('layouts.admin')] class extends Component {
         try {
             $service->delete($year, auth()->user());
             session()->flash('message', 'School Year deleted.');
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             // Refused because classes or enrollments still reference this year.
             session()->flash('error', $e->validator->errors()->first('school_year'));
         }

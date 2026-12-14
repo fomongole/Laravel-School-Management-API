@@ -1,14 +1,15 @@
 <?php
 
-use Livewire\Component;
-use Livewire\Attributes\Layout;
-use App\Services\ReportService;
-use App\Models\User;
 use App\Enums\UserRole;
+use App\Models\User;
+use App\Services\ReportService;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
 
-new #[Layout('layouts.admin')] class extends Component {
-
+new #[Layout('layouts.admin')] class extends Component
+{
     public $selectedStudentId = '';
+
     public $report = null;
 
     public function updatedSelectedStudentId(ReportService $service)

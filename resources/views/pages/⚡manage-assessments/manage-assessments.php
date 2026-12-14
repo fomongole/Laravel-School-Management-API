@@ -1,35 +1,45 @@
 <?php
 
-use Livewire\Component;
-use Livewire\Attributes\Layout;
-use Livewire\WithPagination;
+use App\Enums\UserRole;
+use App\Models\Assessment;
+use App\Models\Mark;
+use App\Models\User;
 use App\Services\AssessmentService;
 use App\Services\MarkService;
-use App\Services\SubjectService;
 use App\Services\SchoolClassService;
-use App\Models\Assessment;
-use App\Models\User;
-use App\Models\Mark;
-use App\Enums\UserRole;
+use App\Services\SubjectService;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+use Livewire\WithPagination;
 
-new #[Layout('layouts.admin')] class extends Component {
+new #[Layout('layouts.admin')] class extends Component
+{
     use WithPagination;
 
     // Creation State
     public $school_class_id = '';
+
     public $subject_id = '';
+
     public $name = '';
+
     public $type = 'exam';
+
     public $max_score = 100;
+
     public $date = '';
 
     // Editing / Deletion State
     public $editingAssessmentId = null;
+
     public $confirmingDeletionId = null;
 
     // Grading State
     public $selectedAssessment = null;
+
     public $students = [];
+
     public $marks = []; // Array: [student_id => score]
 
     public function mount()
@@ -78,7 +88,7 @@ new #[Layout('layouts.admin')] class extends Component {
                 $this->reset(['school_class_id', 'subject_id', 'name', 'type', 'max_score']);
                 session()->flash('message', 'Assessment created successfully.');
             }
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             foreach ($e->errors() as $field => $messages) {
                 $this->addError($field, $messages[0]);
             }
@@ -108,9 +118,15 @@ new #[Layout('layouts.admin')] class extends Component {
         $this->resetValidation();
     }
 
-    public function confirmDelete($id) { $this->confirmingDeletionId = $id; }
+    public function confirmDelete($id)
+    {
+        $this->confirmingDeletionId = $id;
+    }
 
-    public function cancelDelete() { $this->confirmingDeletionId = null; }
+    public function cancelDelete()
+    {
+        $this->confirmingDeletionId = null;
+    }
 
     public function delete(AssessmentService $service)
     {
@@ -157,24 +173,26 @@ new #[Layout('layouts.admin')] class extends Component {
             if ($score !== '' && $score !== null) {
                 $records[] = [
                     'student_id' => $studentId,
-                    'score' => (float) $score
+                    'score' => (float) $score,
                 ];
             }
         }
 
-        if (empty($records)) return;
+        if (empty($records)) {
+            return;
+        }
 
         try {
             $service->storeBulk([
                 'assessment_id' => $this->selectedAssessment->id,
-                'marks' => $records
+                'marks' => $records,
             ], auth()->user());
 
             session()->flash('message', 'Marks saved successfully.');
             $this->selectedAssessment = null; // Return to list view
             $this->reset(['students', 'marks']);
 
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             // Catches the "score exceeds max_score" error from our Service!
             session()->flash('error', $e->validator->errors()->first());
         }

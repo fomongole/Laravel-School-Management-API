@@ -1,25 +1,34 @@
 <?php
 
-use Livewire\Component;
-use Livewire\Attributes\Layout;
-use Livewire\WithPagination;
-use App\Services\ParentService;
-use App\Models\User;
 use App\Enums\UserRole;
+use App\Models\User;
+use App\Services\ParentService;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+use Livewire\WithPagination;
 
-new #[Layout('layouts.admin')] class extends Component {
+new #[Layout('layouts.admin')] class extends Component
+{
     use WithPagination;
 
     public $name = '';
+
     public $email = '';
+
     public $password = '';
+
     public $phone = '';
+
     public $occupation = '';
+
     public $relationship = 'guardian';
+
     public $student_ids = [];
 
     public $editingParentId = null;
+
     public $confirmingDeletionId = null;
 
     protected function rules()
@@ -29,7 +38,7 @@ new #[Layout('layouts.admin')] class extends Component {
             : auth()->user()->school_id;
 
         $emailRule = $this->editingParentId
-            ? 'required|email|unique:users,email,' . $this->editingParentId
+            ? 'required|email|unique:users,email,'.$this->editingParentId
             : 'required|email|unique:users,email';
 
         return [
@@ -63,7 +72,7 @@ new #[Layout('layouts.admin')] class extends Component {
                 $this->reset(['name', 'email', 'password', 'phone', 'occupation', 'relationship', 'student_ids']);
                 session()->flash('message', 'Parent onboarded successfully.');
             }
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             foreach ($e->errors() as $field => $messages) {
                 $this->addError($field, $messages[0]);
             }
@@ -91,9 +100,15 @@ new #[Layout('layouts.admin')] class extends Component {
         $this->resetValidation();
     }
 
-    public function confirmDelete($id) { $this->confirmingDeletionId = $id; }
+    public function confirmDelete($id)
+    {
+        $this->confirmingDeletionId = $id;
+    }
 
-    public function cancelDelete() { $this->confirmingDeletionId = null; }
+    public function cancelDelete()
+    {
+        $this->confirmingDeletionId = null;
+    }
 
     public function delete(ParentService $service)
     {

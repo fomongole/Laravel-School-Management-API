@@ -1,20 +1,24 @@
 <?php
 
-use Livewire\Component;
-use Livewire\Attributes\Layout;
-use Livewire\WithPagination;
+use App\Enums\UserRole;
+use App\Models\Enrollment;
+use App\Models\User;
 use App\Services\EnrollmentService;
 use App\Services\SchoolClassService;
 use App\Services\SchoolYearService;
-use App\Models\Enrollment;
-use App\Models\User;
-use App\Enums\UserRole;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+use Livewire\WithPagination;
 
-new #[Layout('layouts.admin')] class extends Component {
+new #[Layout('layouts.admin')] class extends Component
+{
     use WithPagination;
 
     public $student_id = '';
+
     public $school_class_id = '';
+
     public $school_year_id = '';
 
     public $confirmingDeletionId = null;
@@ -40,7 +44,7 @@ new #[Layout('layouts.admin')] class extends Component {
             $this->reset(['student_id', 'school_class_id', 'school_year_id']);
             session()->flash('message', 'Student enrolled successfully.');
 
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             // Catch cross-school or duplicate enrollment errors
             foreach ($e->errors() as $field => $messages) {
                 $this->addError($field, $messages[0]);
@@ -56,9 +60,15 @@ new #[Layout('layouts.admin')] class extends Component {
         session()->flash('message', 'Enrollment marked as '.$status.'.');
     }
 
-    public function confirmDelete($id) { $this->confirmingDeletionId = $id; }
+    public function confirmDelete($id)
+    {
+        $this->confirmingDeletionId = $id;
+    }
 
-    public function cancelDelete() { $this->confirmingDeletionId = null; }
+    public function cancelDelete()
+    {
+        $this->confirmingDeletionId = null;
+    }
 
     public function delete(EnrollmentService $service)
     {
