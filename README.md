@@ -1,4 +1,4 @@
-# School Management System API
+# SOMA School Management System API
 
 A Laravel API for managing school operations across multiple schools. The codebase includes token authentication, school-scoped academic records, attendance, assessments and marks, student reports, fee invoices and payments, and parent/payment notifications.
 

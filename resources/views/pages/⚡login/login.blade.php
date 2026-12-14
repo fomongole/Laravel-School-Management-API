@@ -1,24 +1,49 @@
-<div class="min-h-screen flex items-center justify-center bg-gray-100">
-    <div class="max-w-md w-full bg-white rounded-lg shadow-md p-8">
-        <h2 class="text-2xl font-bold text-center text-gray-800 mb-6">School Management Login</h2>
+<div class="soma-auth-shell">
+    <main class="soma-auth-card">
+        <x-soma-brand />
 
-        <form wire:submit="login" class="space-y-4">
+        <h1>SOMA School Management System</h1>
+        <p class="soma-auth-intro">Sign in to manage your school, people, and daily operations.</p>
+
+        <form wire:submit="login" class="space-y-5">
             <div>
-                <label class="block text-sm font-medium text-gray-700">Email</label>
-                <input type="email" wire:model="email" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                @error('email') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                <label for="email">Email address</label>
+                <input
+                    id="email"
+                    type="email"
+                    wire:model="email"
+                    autocomplete="username"
+                    placeholder="you@school.edu"
+                    @if ($errors->has('email')) aria-invalid="true" aria-describedby="email-error" @endif
+                    required
+                >
+                @error('email')
+                    <span id="email-error" role="alert" class="text-red-500 text-xs">{{ $message }}</span>
+                @enderror
             </div>
 
             <div>
-                <label class="block text-sm font-medium text-gray-700">Password</label>
-                <input type="password" wire:model="password" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                @error('password') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                <label for="password">Password</label>
+                <input
+                    id="password"
+                    type="password"
+                    wire:model="password"
+                    autocomplete="current-password"
+                    placeholder="Enter your password"
+                    @if ($errors->has('password')) aria-invalid="true" aria-describedby="password-error" @endif
+                    required
+                >
+                @error('password')
+                    <span id="password-error" role="alert" class="text-red-500 text-xs">{{ $message }}</span>
+                @enderror
             </div>
 
-            <button type="submit" class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700">
-                <span wire:loading.remove wire:target="login">Sign In</span>
-                <span wire:loading wire:target="login">Authenticating...</span>
+            <button type="submit" class="soma-auth-submit" wire:loading.attr="disabled" wire:target="login">
+                <span wire:loading.remove wire:target="login">Sign in</span>
+                <span wire:loading wire:target="login">Signing in...</span>
             </button>
         </form>
-    </div>
+
+        <footer class="soma-auth-footer">SOMA School Management System</footer>
+    </main>
 </div>
