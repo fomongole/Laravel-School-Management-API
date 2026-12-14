@@ -24,8 +24,9 @@ The endpoints currently implemented are listed in the [API Endpoints Directory](
 | PHP `^8.3` | Runtime requirement declared in `composer.json` (PHP 8.3 through PHP 8.x; PHP 9 is outside this constraint). |
 | Laravel Framework `^13.17` | Routing, dependency injection, validation, Eloquent ORM, migrations, queues, events, and notifications. |
 | Laravel Sanctum `^4.0` | Issues and authenticates API personal access tokens through `auth:sanctum`. |
-| SQLite (default) | Local and test database choice in `.env.example` and `phpunit.xml`; tests use an in-memory SQLite database. |
-| MySQL, MariaDB, PostgreSQL, SQL Server | Alternative database connections available in `config/database.php`. The project does not include a Docker Compose file or provision a database container. |
+| MySQL 8.4 | Default local application database, provided as a dedicated service in `docker-compose.yaml` with persistent named storage and a healthcheck. |
+| SQLite | Used by the automated test suite through `phpunit.xml`, with an in-memory database. |
+| MariaDB, PostgreSQL, SQL Server | Alternative database connections available in `config/database.php`. |
 | Laravel database queue | Default queue backend in `.env.example`; stores queued listener jobs in the database `jobs` table. |
 | Laravel Notifications | Sends payment and absence notifications to database and mail channels. The example environment uses the `log` mailer. |
 | Pest and PHPUnit | Test suite and test runner; Pest is configured with the Laravel plugin and PHPUnit provides the underlying test framework. |
@@ -35,7 +36,7 @@ The endpoints currently implemented are listed in the [API Endpoints Directory](
 | Laravel Pail | Command-line log viewer available for local troubleshooting. |
 | Laravel PAO | Development dependency included in Composer for agent-oriented test output. |
 
-Docker is an optional way to run a local MySQL database, not a required or preconfigured project component.
+Docker Engine and Docker Compose run the local MySQL database as an independent container; the Laravel application itself runs on the host during local development.
 
 ## Architecture & Intentional Design Decisions
 
@@ -190,9 +191,9 @@ All paths below are relative to the local base URL `http://localhost:8000`. Publ
 
 - PHP **8.3 or newer within the Composer `^8.3` constraint** (PHP 8.x), with the extensions required by Laravel and the selected PDO database driver.
 - Composer.
-- Docker **only if** you choose the optional containerized MySQL setup below.
+- Docker Engine with Docker Compose.
 
-The default configuration uses SQLite. There is no Docker Compose file in the project; the MySQL container example below is an optional local database setup.
+The default local configuration uses MySQL in Docker Compose. Tests continue to use an isolated in-memory SQLite database.
 
 ### Install and configure
 
@@ -216,13 +217,14 @@ The default configuration uses SQLite. There is no Docker Compose file in the pr
    php artisan key:generate
    ```
 
-4. For the default SQLite setup, create the database file if it does not exist:
+4. Start the MySQL database container and wait for it to become healthy:
 
    ```bash
-   touch database/database.sqlite
+   docker compose up -d --wait mysql
+   docker compose ps
    ```
 
-   `.env.example` sets `DB_CONNECTION=sqlite`; Laravel uses `database/database.sqlite` by default. Keep the SQLite setting for this setup.
+   The Compose service publishes MySQL on `127.0.0.1:3308` and stores its data in the persistent `mysql_data` named volume. The `MYSQL_*` values configure the container; the `DB_*` values configure Laravel. The example database, username, password, and port are aligned. If `.env` already exists, update both variable groups to match `.env.example` without replacing unrelated application settings. If you change the database credentials or forwarded port, update both groups accordingly. The example credentials are for local development only.
 
 5. Run the migrations and seed the local database:
 
@@ -232,30 +234,17 @@ The default configuration uses SQLite. There is no Docker Compose file in the pr
 
    **Warning:** `migrate:fresh` drops all tables in the configured database. Use it only with a disposable local database.
 
-### Optional: use MySQL in Docker
+### MySQL container management
 
-No Compose configuration is included. To start a disposable local MySQL container with Docker:
+The MySQL service is defined in `docker-compose.yaml`. Start it with `docker compose up -d mysql` and stop the container without removing its data with:
 
 ```bash
-docker run --name school-management-mysql \
-  -e MYSQL_ROOT_PASSWORD=local-dev-password \
-  -e MYSQL_DATABASE=school_management \
-  -p 3306:3306 \
-  -d mysql:8
+docker compose down
 ```
 
-After the container is ready, update the database values in `.env`:
+To remove the database and its persisted data as well, use `docker compose down -v`. This permanently deletes the Compose-managed database volume.
 
-```dotenv
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=school_management
-DB_USERNAME=root
-DB_PASSWORD=local-dev-password
-```
-
-Ensure PHP has the `pdo_mysql` extension enabled, then run `php artisan migrate:fresh --seed` as above. The password shown is only an example for local development; do not reuse it in a shared or production environment.
+The Compose service reads `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD`, and `MYSQL_FORWARD_PORT` from the project `.env` file, falling back to local-development defaults if a value is unset. The Laravel app connects through `DB_HOST=127.0.0.1` and `DB_PORT=3308`. Keep the container's MySQL user/password/database and published port aligned with Laravel's `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, and `DB_PORT`. Ensure PHP's `pdo_mysql` extension is enabled.
 
 ### Run the API, tests, and queue worker
 

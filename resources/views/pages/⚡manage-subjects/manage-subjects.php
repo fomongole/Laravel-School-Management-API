@@ -1,0 +1,92 @@
+<?php
+
+use Livewire\Component;
+use Livewire\Attributes\Layout;
+use Livewire\WithPagination;
+use App\Services\SubjectService;
+use App\Models\Subject;
+use Illuminate\Validation\Rule;
+
+new #[Layout('layouts.admin')] class extends Component {
+    use WithPagination;
+
+    public $name = '';
+    public $code = '';
+
+    public $editingSubjectId = null;
+    public $confirmingDeletionId = null;
+
+    protected function rules()
+    {
+        return [
+            'name' => [
+                'required', 'string', 'max:255',
+                Rule::unique('subjects', 'name')
+                    ->where('school_id', auth()->user()->school_id)
+                    ->ignore($this->editingSubjectId),
+            ],
+            'code' => 'nullable|string|max:20',
+        ];
+    }
+
+    public function save(SubjectService $service)
+    {
+        $this->validate();
+
+        try {
+            if ($this->editingSubjectId) {
+                $subject = $service->find(Subject::findOrFail($this->editingSubjectId), auth()->user());
+                $service->update($subject, $this->all(), auth()->user());
+                session()->flash('message', 'Subject updated successfully.');
+                $this->cancelEdit();
+            } else {
+                $service->create($this->all(), auth()->user());
+                $this->reset(['name', 'code']);
+                session()->flash('message', 'Subject created successfully.');
+            }
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            foreach ($e->errors() as $field => $messages) {
+                $this->addError($field, $messages[0]);
+            }
+        }
+    }
+
+    public function edit($id, SubjectService $service)
+    {
+        // The service enforces tenant access, so public Livewire calls stay scoped.
+        $subject = $service->find(Subject::findOrFail($id), auth()->user());
+        $this->editingSubjectId = $subject->id;
+        $this->name = $subject->name;
+        $this->code = $subject->code;
+    }
+
+    public function cancelEdit()
+    {
+        $this->reset(['editingSubjectId', 'name', 'code']);
+        $this->resetValidation();
+    }
+
+    public function confirmDelete($id) { $this->confirmingDeletionId = $id; }
+
+    public function cancelDelete() { $this->confirmingDeletionId = null; }
+
+    public function delete(SubjectService $service)
+    {
+        $subject = $service->find(Subject::findOrFail($this->confirmingDeletionId), auth()->user());
+
+        try {
+            $service->delete($subject, auth()->user());
+            session()->flash('message', 'Subject deleted.');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            // Refused because assessments reference this subject.
+            session()->flash('error', $e->validator->errors()->first('subject'));
+        }
+
+        $this->confirmingDeletionId = null;
+    }
+
+    public function render(SubjectService $service)
+    {
+        return $this->view(['subjects' => $service->getForUser(auth()->user())]);
+    }
+};
