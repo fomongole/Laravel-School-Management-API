@@ -40,9 +40,16 @@
                 </div>
             </div>
 
-            <div class="flex items-center">
-                <input type="checkbox" wire:model="is_active" id="is_active" @if ($errors->has('is_active')) aria-invalid="true" aria-describedby="school-year-is-active-error" @endif class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500">
-                <label for="is_active" class="ml-2 block text-sm text-gray-900">Set as Active Year</label>
+            <div class="min-h-0">
+                <x-choice-field
+                    type="checkbox"
+                    wire:model="is_active"
+                    id="is_active"
+                    :aria-invalid="$errors->has('is_active') ? 'true' : null"
+                    :aria-describedby="$errors->has('is_active') ? 'school-year-is-active-error' : null"
+                >
+                    Set as Active Year
+                </x-choice-field>
             </div>
             <x-field-error field="is_active" id="school-year-is-active-error" />
 

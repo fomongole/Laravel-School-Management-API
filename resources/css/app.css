@@ -206,19 +206,82 @@ textarea:disabled:focus {
     box-shadow: none;
 }
 
+input[type="checkbox"],
+input[type="radio"] {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-grid;
+    width: 1.15rem;
+    height: 1.15rem;
+    flex: none;
+    margin: 0;
+    border: 1px solid var(--color-gray-400);
+    background-color: var(--soma-surface);
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 0.8rem;
+    cursor: pointer;
+    transition: none;
+}
+
+input[type="checkbox"] {
+    place-content: center;
+    border-radius: 0.3rem;
+}
+
+input[type="radio"] {
+    border-radius: 999px;
+}
+
+input[type="checkbox"]:checked {
+    border-color: var(--color-brand-700);
+    background-color: var(--color-brand-700);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 4.5'/%3E%3C/svg%3E");
+}
+
+input[type="radio"]:checked {
+    border-color: var(--color-brand-700);
+    background-image: radial-gradient(circle at center, var(--color-brand-700) 0 0.29rem, transparent 0.31rem);
+}
+
+input[type="checkbox"][aria-invalid="true"],
+input[type="radio"][aria-invalid="true"] {
+    border-color: var(--color-danger-700);
+}
+
 input[type="checkbox"]:focus,
 input[type="radio"]:focus {
+    border-color: var(--color-brand-700);
     outline: 1px solid var(--color-brand-700);
-    outline-offset: 0;
+    outline-offset: 1px;
     box-shadow: none;
+}
+
+input[type="checkbox"][aria-invalid="true"]:focus,
+input[type="radio"][aria-invalid="true"]:focus {
+    border-color: var(--color-danger-700);
+    outline-color: var(--color-danger-700);
 }
 
 input[type="checkbox"]:disabled,
 input[type="radio"]:disabled {
+    border-color: var(--color-gray-300);
+    background-color: var(--color-gray-100);
     cursor: not-allowed;
     opacity: 0.6;
     outline: 0;
     box-shadow: none;
+}
+
+input[type="checkbox"]:checked:disabled {
+    border-color: var(--color-gray-400);
+    background-color: var(--color-gray-400);
+}
+
+input[type="radio"]:checked:disabled {
+    border-color: var(--color-gray-300);
+    background-color: var(--color-gray-100);
+    background-image: radial-gradient(circle at center, var(--color-gray-400) 0 0.29rem, transparent 0.31rem);
 }
 
 .soma-required::after {
@@ -233,6 +296,26 @@ form label:not(.inline-flex) {
     color: var(--color-gray-700);
     font-size: 0.875rem;
     font-weight: 600;
+}
+
+.soma-choice,
+form label.soma-choice {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 2.25rem;
+    margin-bottom: 0;
+    padding: 0.15rem 0.1rem;
+    color: var(--color-gray-700);
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+.soma-choice:has(input:disabled) {
+    color: var(--color-gray-400);
+    cursor: not-allowed;
 }
 
 span.text-red-500.text-xs {
@@ -603,6 +686,16 @@ header .absolute.w-80 {
     background: var(--soma-page);
 }
 
+/* Desktop app shell: the page never scrolls as a whole. The sidebar and the
+   content column own their scroll areas so they move independently. */
+@media (min-width: 1024px) {
+    body.soma-app-body {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+    }
+}
+
 .soma-sidebar {
     background: var(--soma-surface);
     border-color: var(--soma-border);
@@ -664,6 +757,28 @@ header .absolute.w-80 {
     min-height: 4.5rem;
     border-color: var(--soma-border);
     background: var(--soma-surface);
+}
+
+.soma-app-footer {
+    flex: none;
+    border-top: 1px solid var(--soma-border);
+    padding: 1.1rem 1rem;
+    color: var(--color-gray-500);
+    font-size: 0.75rem;
+    line-height: 1.5;
+    text-align: center;
+}
+
+@media (min-width: 640px) {
+    .soma-app-footer {
+        padding-inline: 1.5rem;
+    }
+}
+
+@media (min-width: 1024px) {
+    .soma-app-footer {
+        padding-inline: 2rem;
+    }
 }
 
 .soma-mobile-menu summary {
@@ -872,6 +987,442 @@ header .absolute.w-80 {
 
     main .grid-cols-2 {
         grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Dashboard */
+
+.soma-dashboard {
+    display: grid;
+    gap: 1.5rem;
+}
+
+.soma-dashboard-intro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.soma-dashboard-intro h2 {
+    color: var(--color-gray-900);
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+}
+
+.soma-dashboard-intro p {
+    margin-top: 0.3rem;
+    color: var(--color-gray-500);
+    font-size: 0.9rem;
+}
+
+.soma-dashboard-stamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.35rem 0.75rem;
+    border: 1px solid var(--soma-border);
+    border-radius: 999px;
+    background: var(--soma-surface);
+    color: var(--color-gray-500);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.soma-dashboard-stamp::before {
+    width: 0.45rem;
+    height: 0.45rem;
+    flex: none;
+    border-radius: 999px;
+    background: var(--color-brand-500);
+    content: "";
+}
+
+.soma-dashboard-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+}
+
+@media (min-width: 1280px) {
+    .soma-dashboard-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .soma-panel-wide {
+        grid-column: span 2;
+    }
+}
+
+.soma-panel {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.25rem;
+    border: 1px solid var(--soma-border);
+    border-radius: 0.7rem;
+    background: var(--soma-surface);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--color-gray-900) 6%, transparent);
+}
+
+.soma-panel-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.soma-panel-heading h3 {
+    color: var(--color-gray-900);
+    font-size: 0.95rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+}
+
+.soma-panel-heading p {
+    margin-top: 0.15rem;
+    color: var(--color-gray-500);
+    font-size: 0.78rem;
+}
+
+.soma-panel-badge {
+    flex: none;
+    padding: 0.25rem 0.6rem;
+    border-radius: 999px;
+    background: var(--color-brand-50);
+    color: var(--color-brand-800);
+    font-size: 0.72rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.soma-panel-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    margin-top: auto;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--soma-border);
+}
+
+.soma-panel-stats dt {
+    color: var(--color-gray-500);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.soma-panel-stats dd {
+    margin-top: 0.15rem;
+    color: var(--color-gray-900);
+    font-size: 1rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Charts */
+
+.soma-chart {
+    --soma-chart-height: 14rem;
+    display: grid;
+    gap: 0.75rem;
+    width: 100%;
+    min-width: 0;
+}
+
+.soma-chart-body {
+    display: flex;
+    gap: 0.6rem;
+    min-width: 0;
+}
+
+.soma-chart-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.soma-chart-y-axis {
+    display: flex;
+    height: var(--soma-chart-height);
+    flex-direction: column;
+    justify-content: space-between;
+    color: var(--color-gray-400);
+    font-size: 0.66rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.soma-chart-plot {
+    position: relative;
+    height: var(--soma-chart-height);
+    min-width: 0;
+}
+
+.soma-chart-grid {
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(to bottom, var(--color-gray-200) 1px, transparent 1px);
+    background-size: 100% 50%;
+    opacity: 0.85;
+}
+
+.soma-chart-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.soma-chart-point {
+    position: absolute;
+    width: 0.65rem;
+    height: 0.65rem;
+    border: 2px solid var(--soma-chart-accent, var(--color-brand-600));
+    border-radius: 999px;
+    background: var(--soma-surface);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--soma-chart-accent, var(--color-brand-600)) 16%, transparent);
+    transform: translate(-50%, -50%);
+    transition: transform 120ms ease;
+}
+
+.soma-chart-point:hover {
+    transform: translate(-50%, -50%) scale(1.25);
+}
+
+.soma-chart-x-axis {
+    display: grid;
+    grid-template-columns: repeat(var(--soma-chart-columns, 1), minmax(0, 1fr));
+    gap: 0.25rem;
+    margin-top: 0.5rem;
+    color: var(--color-gray-400);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-align: center;
+}
+
+.soma-chart-empty {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    padding: 0 1rem;
+    place-items: center;
+    color: var(--color-gray-400);
+    font-size: 0.82rem;
+    line-height: 1.5;
+    text-align: center;
+}
+
+.soma-chart-series-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.1rem;
+}
+
+.soma-chart-bars {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.soma-chart-bar-group {
+    display: flex;
+    height: 100%;
+    flex: 1;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 0.2rem;
+    min-width: 0;
+}
+
+.soma-chart-bar {
+    width: 32%;
+    max-width: 0.7rem;
+    border-radius: 0.2rem 0.2rem 0 0;
+    transition: opacity 120ms ease;
+}
+
+.soma-chart-bar:hover {
+    opacity: 0.78;
+}
+
+.soma-chart-legend {
+    display: grid;
+    flex: 1;
+    gap: 0.5rem;
+    min-width: 8rem;
+}
+
+.soma-chart-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--color-gray-600);
+    font-size: 0.78rem;
+}
+
+.soma-chart-legend-dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    flex: none;
+    border-radius: 999px;
+}
+
+.soma-chart-legend-meta {
+    width: 2.4rem;
+    margin-left: auto;
+    color: var(--color-gray-400);
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.soma-chart-legend-value {
+    color: var(--color-gray-900);
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
+}
+
+.soma-chart-donut {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 1.25rem;
+}
+
+.soma-panel > .soma-chart-donut {
+    margin-block: auto;
+}
+
+.soma-chart-donut-ring {
+    position: relative;
+    width: 10.5rem;
+    height: 10.5rem;
+    flex: none;
+}
+
+.soma-chart-donut-ring svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+}
+
+.soma-chart-donut-center {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 0.15rem;
+    text-align: center;
+}
+
+.soma-chart-donut-center strong {
+    color: var(--color-gray-900);
+    font-size: 1.55rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+.soma-chart-donut-center span {
+    color: var(--color-gray-400);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+}
+
+.soma-chart-donut-empty {
+    flex: 1;
+    min-width: 8rem;
+    color: var(--color-gray-400);
+    font-size: 0.82rem;
+    line-height: 1.5;
+}
+
+.soma-chart-ranks {
+    display: grid;
+    gap: 0.85rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.soma-chart-rank-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    color: var(--color-gray-600);
+    font-size: 0.82rem;
+}
+
+.soma-chart-rank-head span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.soma-chart-rank-head strong {
+    color: var(--color-gray-900);
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
+}
+
+.soma-chart-rank-track {
+    height: 0.45rem;
+    margin-top: 0.35rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--color-gray-100);
+}
+
+.soma-chart-rank-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--color-brand-400), var(--color-brand-700));
+}
+
+.soma-chart-rank-total {
+    margin-top: 0.9rem;
+    color: var(--color-gray-400);
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+.soma-chart-rank-empty {
+    display: grid;
+    min-height: 10rem;
+    place-items: center;
+    color: var(--color-gray-400);
+    font-size: 0.82rem;
+    line-height: 1.5;
+    text-align: center;
+}
+
+@media (max-width: 640px) {
+    .soma-chart {
+        --soma-chart-height: 11rem;
+    }
+
+    .soma-chart-donut-ring {
+        width: 9rem;
+        height: 9rem;
     }
 }
 

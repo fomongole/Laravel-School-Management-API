@@ -18,8 +18,22 @@
     @if($report)
         <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
             <div class="bg-indigo-600 p-6 text-white">
-                <h2 class="text-2xl font-bold">{{ $report['student']['name'] }}</h2>
-                <p class="text-indigo-100">Admission No: {{ $report['student']['admission_no'] ?? 'N/A' }}</p>
+                <div class="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                        <h2 class="text-2xl font-bold">{{ $report['student']['name'] }}</h2>
+                        <p class="text-indigo-100">Admission No: {{ $report['student']['admission_no'] ?? 'N/A' }}</p>
+                    </div>
+
+                    <a
+                        href="{{ route('reports.students.pdf', $report['student']['id']) }}"
+                        class="inline-flex items-center gap-2 rounded-md bg-white px-3.5 py-2 text-sm font-semibold text-brand-800 shadow-sm transition hover:bg-brand-50"
+                    >
+                        <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 3v9m0 0 3.5-3.5M10 12 6.5 8.5M4 15.5h12" />
+                        </svg>
+                        Download PDF
+                    </a>
+                </div>
             </div>
 
             <div class="grid grid-cols-2 divide-x divide-gray-200 border-b border-gray-200">

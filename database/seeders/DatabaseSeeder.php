@@ -75,5 +75,14 @@ class DatabaseSeeder extends Seeder
                 ]);
             }
         }
+
+        // 9. Optional demo activity (enrollments, attendance, assessments/marks,
+        //    invoices/payments) so the dashboard charts are populated in development.
+        //    Included automatically in the local environment; set SEED_DEMO_DATA=true
+        //    to include it anywhere else. Run on its own with:
+        //    php artisan db:seed --class=DemoDataSeeder
+        if (app()->environment('local') || filter_var(env('SEED_DEMO_DATA', false), FILTER_VALIDATE_BOOL)) {
+            $this->call(DemoDataSeeder::class);
+        }
     }
 }

@@ -27,13 +27,13 @@
     @livewireStyles
 </head>
 <body class="soma-app-body">
-    <div class="flex min-h-screen">
-        <aside class="soma-sidebar hidden w-64 shrink-0 flex-col border-r lg:flex">
-            <div class="flex h-[4.5rem] items-center border-b border-gray-200 px-6">
+    <div class="flex min-h-screen lg:h-screen lg:overflow-hidden">
+        <aside class="soma-sidebar hidden w-64 shrink-0 flex-col border-r lg:flex lg:h-full lg:min-h-0">
+            <div class="flex h-[4.5rem] shrink-0 items-center border-b border-gray-200 px-6">
                 <x-soma-brand :href="route('dashboard')" />
             </div>
 
-            <div class="flex-1 overflow-y-auto px-3 py-6">
+            <div class="min-h-0 flex-1 overflow-y-auto px-3 py-6">
                 <x-admin-navigation />
             </div>
 
@@ -42,8 +42,8 @@
             </div>
         </aside>
 
-        <div class="flex min-w-0 flex-1 flex-col">
-            <header class="soma-app-header sticky top-0 z-30 flex items-center justify-between border-b px-4 sm:px-6">
+        <div class="flex min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-y-auto">
+            <header class="soma-app-header sticky top-0 z-30 flex shrink-0 items-center justify-between border-b px-4 sm:px-6">
                 <div class="flex min-w-0 items-center gap-3">
                     <div class="soma-mobile-menu relative lg:hidden">
                         <details>
@@ -71,10 +71,9 @@
 
             <main class="flex-1 p-4 sm:p-6 lg:p-8">
                 {{ $slot }}
-                <footer class="mt-10 border-t border-gray-200 py-5 text-center text-xs text-gray-500">
-                    SOMA School Management System
-                </footer>
             </main>
+
+            <x-app-footer />
         </div>
     </div>
 

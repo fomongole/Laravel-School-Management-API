@@ -59,10 +59,15 @@
                             <td class="px-6 py-4 whitespace-nowrap text-center">
                                 <div class="flex justify-center space-x-4">
                                     @foreach(\App\Enums\AttendanceStatus::cases() as $status)
-                                        <label class="inline-flex items-center">
-                                            <input type="radio" wire:model="attendance.{{ $student->id }}" value="{{ $status->value }}" @if ($errors->has('attendance.'.$student->id)) aria-invalid="true" aria-describedby="attendance-{{ $student->id }}-error" @endif class="form-radio text-indigo-600 focus:ring-indigo-500">
-                                            <span class="ml-2 text-sm text-gray-700 capitalize">{{ $status->value }}</span>
-                                        </label>
+                                        <x-choice-field
+                                            type="radio"
+                                            :wire:model="'attendance.'.$student->id"
+                                            value="{{ $status->value }}"
+                                            :aria-invalid="$errors->has('attendance.'.$student->id) ? 'true' : null"
+                                            :aria-describedby="$errors->has('attendance.'.$student->id) ? 'attendance-'.$student->id.'-error' : null"
+                                        >
+                                            <span class="capitalize">{{ $status->value }}</span>
+                                        </x-choice-field>
                                     @endforeach
                                 </div>
                                 <x-field-error :field="'attendance.'.$student->id" :id="'attendance-'.$student->id.'-error'" />

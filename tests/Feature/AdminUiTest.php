@@ -46,6 +46,15 @@ describe('Admin UI pages', function () {
         '/reports',
     ]);
 
+    it('asks for confirmation before signing out', function () {
+        $this->actingAs($this->admin)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSee('Sign out of SOMA SMS?')
+            ->assertSee('x-trap.noscroll', false)
+            ->assertSee('$refs.logoutForm.submit()', false);
+    });
+
     it('disables native browser validation on every form page', function (string $path, string $action) {
         if ($path !== '/') {
             $this->actingAs($this->admin);
