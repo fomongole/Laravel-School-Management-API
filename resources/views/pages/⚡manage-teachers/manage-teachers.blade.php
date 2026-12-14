@@ -11,17 +11,41 @@
             <div class="bg-green-50 text-green-700 p-3 rounded-md mb-4 text-sm">{{ session('message') }}</div>
         @endif
 
-        <form wire:submit="save" class="space-y-4">
-            <div><label class="block text-sm font-medium text-gray-700">Full Name</label><input type="text" wire:model="name" class="mt-1 block w-full rounded-md border-gray-300 text-sm">@error('name') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror</div>
-            <div class="grid grid-cols-2 gap-4">
-                <div><label class="block text-sm font-medium text-gray-700">Email</label><input type="email" wire:model="email" class="mt-1 block w-full rounded-md border-gray-300 text-sm">@error('email') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror</div>
-                <div><label class="block text-sm font-medium text-gray-700">Password {{ $editingTeacherId ? '(Leave blank to keep)' : '' }}</label><input type="password" wire:model="password" class="mt-1 block w-full rounded-md border-gray-300 text-sm">@error('password') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror</div>
+        <form wire:submit="save" novalidate class="space-y-4">
+            <div>
+                <label for="teacher-name" class="block text-sm font-medium text-gray-700 soma-required">Full Name</label>
+                <input id="teacher-name" type="text" wire:model="name" aria-required="true" @if ($errors->has('name')) aria-invalid="true" aria-describedby="teacher-name-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                <x-field-error field="name" id="teacher-name-error" />
             </div>
             <div class="grid grid-cols-2 gap-4">
-                <div><label class="block text-sm font-medium text-gray-700">Employee No</label><input type="text" wire:model="employee_no" class="mt-1 block w-full rounded-md border-gray-300 text-sm">@error('employee_no') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror</div>
-                <div><label class="block text-sm font-medium text-gray-700">Hire Date</label><input type="date" wire:model="hire_date" class="mt-1 block w-full rounded-md border-gray-300 text-sm">@error('hire_date') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror</div>
+                <div>
+                    <label for="teacher-email" class="block text-sm font-medium text-gray-700 soma-required">Email</label>
+                    <input id="teacher-email" type="email" wire:model="email" aria-required="true" @if ($errors->has('email')) aria-invalid="true" aria-describedby="teacher-email-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                    <x-field-error field="email" id="teacher-email-error" />
+                </div>
+                <div>
+                    <label for="teacher-password" class="block text-sm font-medium text-gray-700 {{ $editingTeacherId ? '' : 'soma-required' }}">Password {{ $editingTeacherId ? '(Leave blank to keep)' : '' }}</label>
+                    <input id="teacher-password" type="password" wire:model="password" @if (! $editingTeacherId) aria-required="true" @endif @if ($errors->has('password')) aria-invalid="true" aria-describedby="teacher-password-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                    <x-field-error field="password" id="teacher-password-error" />
+                </div>
             </div>
-            <div><label class="block text-sm font-medium text-gray-700">Qualification</label><input type="text" wire:model="qualification" class="mt-1 block w-full rounded-md border-gray-300 text-sm">@error('qualification') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror</div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label for="teacher-employee-no" class="block text-sm font-medium text-gray-700 soma-required">Employee No</label>
+                    <input id="teacher-employee-no" type="text" wire:model="employee_no" aria-required="true" @if ($errors->has('employee_no')) aria-invalid="true" aria-describedby="teacher-employee-no-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                    <x-field-error field="employee_no" id="teacher-employee-no-error" />
+                </div>
+                <div>
+                    <label for="teacher-hire-date" class="block text-sm font-medium text-gray-700">Hire Date</label>
+                    <input id="teacher-hire-date" type="date" wire:model="hire_date" @if ($errors->has('hire_date')) aria-invalid="true" aria-describedby="teacher-hire-date-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                    <x-field-error field="hire_date" id="teacher-hire-date-error" />
+                </div>
+            </div>
+            <div>
+                <label for="teacher-qualification" class="block text-sm font-medium text-gray-700">Qualification</label>
+                <input id="teacher-qualification" type="text" wire:model="qualification" @if ($errors->has('qualification')) aria-invalid="true" aria-describedby="teacher-qualification-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                <x-field-error field="qualification" id="teacher-qualification-error" />
+            </div>
 
             <button type="submit" class="w-full bg-indigo-600 text-white py-2 rounded-md hover:bg-indigo-700 text-sm font-medium">
                 {{ $editingTeacherId ? 'Update Teacher' : 'Create Teacher' }}

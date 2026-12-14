@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Livewire\Concerns\HasFormValidationMessages;
 use App\Models\Enrollment;
 use App\Models\User;
 use App\Services\EnrollmentService;
@@ -13,6 +14,7 @@ use Livewire\WithPagination;
 
 new #[Layout('layouts.admin')] class extends Component
 {
+    use HasFormValidationMessages;
     use WithPagination;
 
     public $student_id = '';
@@ -24,10 +26,19 @@ new #[Layout('layouts.admin')] class extends Component
     public $confirmingDeletionId = null;
 
     protected $rules = [
-        'student_id' => 'required|exists:users,id',
-        'school_class_id' => 'required|exists:school_classes,id',
-        'school_year_id' => 'required|exists:school_years,id',
+        'student_id' => 'required|integer|exists:users,id',
+        'school_class_id' => 'required|integer|exists:school_classes,id',
+        'school_year_id' => 'required|integer|exists:school_years,id',
     ];
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'student_id' => 'student',
+            'school_class_id' => 'class',
+            'school_year_id' => 'academic year',
+        ];
+    }
 
     public function save(EnrollmentService $service)
     {

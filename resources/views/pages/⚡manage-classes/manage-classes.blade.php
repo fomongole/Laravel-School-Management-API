@@ -16,23 +16,26 @@
             <div class="bg-red-50 text-red-700 p-3 rounded-md mb-4 text-sm">{{ session('error') }}</div>
         @endif
 
-        <form wire:submit="save" class="space-y-4">
+        <form wire:submit="save" novalidate class="space-y-4">
 
             <div>
-                <label class="block text-sm font-medium text-gray-700">Academic Year</label>
-                <select wire:model="school_year_id" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
-                    <option value="">Select a Year...</option>
-                    @foreach($schoolYears as $year)
-                        <option value="{{ $year->id }}">{{ $year->name }}</option>
-                    @endforeach
-                </select>
-                @error('school_year_id') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                <label for="class-school-year" class="block text-sm font-medium text-gray-700 soma-required">Academic Year</label>
+                <livewire:searchable-select
+                    wire:model="school_year_id"
+                    :options="$schoolYears"
+                    :required="true"
+                    input-id="class-school-year"
+                    placeholder="Search academic years..."
+                    :invalid="$errors->has('school_year_id')"
+                    :key="'class-school-year-select-'.$errors->has('school_year_id')"
+                />
+                <x-field-error field="school_year_id" id="class-school-year-error" />
             </div>
 
             <div>
-                <label class="block text-sm font-medium text-gray-700">Class Name (e.g., Form 1A)</label>
-                <input type="text" wire:model="name" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
-                @error('name') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                <label for="class-name" class="block text-sm font-medium text-gray-700 soma-required">Class Name (e.g., Form 1A)</label>
+                <input id="class-name" type="text" wire:model="name" aria-required="true" @if ($errors->has('name')) aria-invalid="true" aria-describedby="class-name-error" @endif class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+                <x-field-error field="name" id="class-name-error" />
             </div>
 
             <button type="submit" class="w-full bg-indigo-600 text-white py-2 px-4 rounded-md hover:bg-indigo-700 text-sm font-medium">

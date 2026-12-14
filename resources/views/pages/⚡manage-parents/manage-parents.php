@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Livewire\Concerns\HasFormValidationMessages;
 use App\Models\User;
 use App\Services\ParentService;
 use Illuminate\Validation\Rule;
@@ -11,6 +12,7 @@ use Livewire\WithPagination;
 
 new #[Layout('layouts.admin')] class extends Component
 {
+    use HasFormValidationMessages;
     use WithPagination;
 
     public $name = '';
@@ -37,15 +39,13 @@ new #[Layout('layouts.admin')] class extends Component
             ? User::find($this->editingParentId)?->school_id
             : auth()->user()->school_id;
 
-        $emailRule = $this->editingParentId
-            ? 'required|email|unique:users,email,'.$this->editingParentId
-            : 'required|email|unique:users,email';
-
         return [
             'name' => 'required|string|max:255',
-            'email' => $emailRule,
-            'password' => $this->editingParentId ? 'nullable|min:8' : 'required|min:8',
-            'phone' => 'nullable|string|max:20',
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($this->editingParentId)],
+            'password' => $this->editingParentId
+                ? 'nullable|string|min:8|max:255'
+                : 'required|string|min:8|max:255',
+            'phone' => 'nullable|string|max:32',
             'occupation' => 'nullable|string|max:255',
             'relationship' => 'nullable|string|max:50',
             'student_ids' => 'array',
@@ -54,6 +54,19 @@ new #[Layout('layouts.admin')] class extends Component
                 'distinct',
                 Rule::exists('users', 'id')->where('school_id', $schoolId),
             ],
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'name' => 'full name',
+            'email' => 'email address',
+            'password' => 'password',
+            'phone' => 'phone number',
+            'occupation' => 'occupation',
+            'relationship' => 'relationship',
+            'student_ids.*' => 'linked student',
         ];
     }
 

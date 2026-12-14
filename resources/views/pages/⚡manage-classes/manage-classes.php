@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\HasFormValidationMessages;
 use App\Models\SchoolClass;
 use App\Services\SchoolClassService;
 use App\Services\SchoolYearService;
@@ -11,6 +12,7 @@ use Livewire\WithPagination;
 
 new #[Layout('layouts.admin')] class extends Component
 {
+    use HasFormValidationMessages;
     use WithPagination;
 
     public $school_year_id = '';
@@ -24,7 +26,7 @@ new #[Layout('layouts.admin')] class extends Component
     protected function rules()
     {
         return [
-            'school_year_id' => 'required|exists:school_years,id',
+            'school_year_id' => 'required|integer|exists:school_years,id',
             'name' => [
                 'required', 'string', 'max:255',
                 // A class name is unique within its school year.
@@ -32,6 +34,14 @@ new #[Layout('layouts.admin')] class extends Component
                     ->where('school_year_id', $this->school_year_id)
                     ->ignore($this->editingClassId),
             ],
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'school_year_id' => 'academic year',
+            'name' => 'class name',
         ];
     }
 

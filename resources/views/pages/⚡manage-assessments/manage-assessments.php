@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Livewire\Concerns\HasFormValidationMessages;
 use App\Models\Assessment;
 use App\Models\Mark;
 use App\Models\User;
@@ -15,6 +16,7 @@ use Livewire\WithPagination;
 
 new #[Layout('layouts.admin')] class extends Component
 {
+    use HasFormValidationMessages;
     use WithPagination;
 
     // Creation State
@@ -48,13 +50,35 @@ new #[Layout('layouts.admin')] class extends Component
     }
 
     protected $rules = [
-        'school_class_id' => 'required|exists:school_classes,id',
-        'subject_id' => 'required|exists:subjects,id',
+        'school_class_id' => 'required|integer|exists:school_classes,id',
+        'subject_id' => 'required|integer|exists:subjects,id',
         'name' => 'required|string|max:255',
         'type' => 'required|string|in:quiz,test,exam,assignment,project',
-        'max_score' => 'required|numeric|min:1',
+        'max_score' => 'required|numeric|decimal:0,2|min:1|max:999.99',
         'date' => 'required|date',
     ];
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'school_class_id' => 'class',
+            'subject_id' => 'subject',
+            'name' => 'assessment name',
+            'type' => 'assessment type',
+            'max_score' => 'maximum score',
+            'date' => 'assessment date',
+            'marks.*' => 'score',
+        ];
+    }
+
+    protected function customValidationMessages(): array
+    {
+        return [
+            'marks.*.min' => 'A score cannot be below zero.',
+            'marks.*.max' => 'A score cannot exceed the assessment maximum.',
+            'marks.*.decimal' => 'Enter a score with no more than two decimal places.',
+        ];
+    }
 
     public function saveAssessment(AssessmentService $service)
     {
@@ -168,6 +192,15 @@ new #[Layout('layouts.admin')] class extends Component
 
     public function saveMarks(MarkService $service)
     {
+        if (! $this->selectedAssessment) {
+            return;
+        }
+
+        $this->validate([
+            'marks' => 'array',
+            'marks.*' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:'.$this->selectedAssessment->max_score],
+        ]);
+
         $records = [];
         foreach ($this->marks as $studentId => $score) {
             if ($score !== '' && $score !== null) {

@@ -11,39 +11,50 @@
             <div class="bg-red-50 text-red-700 p-3 rounded-md mb-4 text-sm">{{ session('error') }}</div>
         @endif
 
-        <form wire:submit="save" class="space-y-4">
+        <form wire:submit="save" novalidate class="space-y-4">
 
             <div>
-                <label class="block text-sm font-medium text-gray-700">Student</label>
-                <select wire:model="student_id" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
-                    <option value="">Select Student...</option>
-                    @foreach($students as $student)
-                        <option value="{{ $student->id }}">{{ $student->name }}</option>
-                    @endforeach
-                </select>
-                @error('student_id') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                <label for="enrollment-student" class="block text-sm font-medium text-gray-700 soma-required">Student</label>
+                <livewire:searchable-select
+                    wire:model="student_id"
+                    :options="$students"
+                    :required="true"
+                    option-description="studentProfile.admission_no"
+                    input-id="enrollment-student"
+                    placeholder="Search students..."
+                    :invalid="$errors->has('student_id')"
+                    :key="'enrollment-student-select-'.$errors->has('student_id')"
+                />
+                <x-field-error field="student_id" id="enrollment-student-error" />
             </div>
 
             <div>
-                <label class="block text-sm font-medium text-gray-700">Academic Year</label>
-                <select wire:model="school_year_id" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
-                    <option value="">Select Year...</option>
-                    @foreach($schoolYears as $year)
-                        <option value="{{ $year->id }}">{{ $year->name }}</option>
-                    @endforeach
-                </select>
-                @error('school_year_id') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                <label for="enrollment-school-year" class="block text-sm font-medium text-gray-700 soma-required">Academic Year</label>
+                <livewire:searchable-select
+                    wire:model="school_year_id"
+                    :options="$schoolYears"
+                    :required="true"
+                    input-id="enrollment-school-year"
+                    placeholder="Search academic years..."
+                    :invalid="$errors->has('school_year_id')"
+                    :key="'enrollment-school-year-select-'.$errors->has('school_year_id')"
+                />
+                <x-field-error field="school_year_id" id="enrollment-school-year-error" />
             </div>
 
             <div>
-                <label class="block text-sm font-medium text-gray-700">Class</label>
-                <select wire:model="school_class_id" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
-                    <option value="">Select Class...</option>
-                    @foreach($classes as $class)
-                        <option value="{{ $class->id }}">{{ $class->name }} ({{ $class->schoolYear->name ?? 'No Year' }})</option>
-                    @endforeach
-                </select>
-                @error('school_class_id') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                <label for="enrollment-class" class="block text-sm font-medium text-gray-700 soma-required">Class</label>
+                <livewire:searchable-select
+                    wire:model="school_class_id"
+                    :options="$classes"
+                    :required="true"
+                    option-description="schoolYear.name"
+                    input-id="enrollment-class"
+                    placeholder="Search classes..."
+                    :invalid="$errors->has('school_class_id')"
+                    :key="'enrollment-class-select-'.$errors->has('school_class_id')"
+                />
+                <x-field-error field="school_class_id" id="enrollment-class-error" />
             </div>
 
             <button type="submit" class="w-full bg-indigo-600 text-white py-2 px-4 rounded-md hover:bg-indigo-700 text-sm font-medium">

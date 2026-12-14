@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\HasFormValidationMessages;
 use App\Models\Subject;
 use App\Services\SubjectService;
 use Illuminate\Validation\Rule;
@@ -10,6 +11,7 @@ use Livewire\WithPagination;
 
 new #[Layout('layouts.admin')] class extends Component
 {
+    use HasFormValidationMessages;
     use WithPagination;
 
     public $name = '';
@@ -30,6 +32,14 @@ new #[Layout('layouts.admin')] class extends Component
                     ->ignore($this->editingSubjectId),
             ],
             'code' => 'nullable|string|max:20',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'name' => 'subject name',
+            'code' => 'subject code',
         ];
     }
 

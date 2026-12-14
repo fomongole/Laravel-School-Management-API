@@ -14,39 +14,46 @@
                 <div class="bg-red-50 text-red-700 p-3 rounded-md mb-4 text-sm">{{ session('error') }}</div>
             @endif
 
-            <form wire:submit="createInvoice" class="space-y-4">
+            <form wire:submit="createInvoice" novalidate class="space-y-4">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700">Student</label>
-                    <select wire:model="student_id" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
-                        <option value="">Select Student...</option>
-                        @foreach($students as $student)
-                            <option value="{{ $student->id }}">{{ $student->name }}</option>
-                        @endforeach
-                    </select>
-                    @error('student_id') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                    <label for="invoice-student" class="block text-sm font-medium text-gray-700 soma-required">Student</label>
+                    <livewire:searchable-select
+                        wire:model="student_id"
+                        :options="$students"
+                        :required="true"
+                        option-description="studentProfile.admission_no"
+                        input-id="invoice-student"
+                        placeholder="Search students..."
+                        :invalid="$errors->has('student_id')"
+                        :key="'invoice-student-select-'.$errors->has('student_id')"
+                    />
+                    <x-field-error field="student_id" id="invoice-student-error" />
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-700">Academic Year</label>
-                    <select wire:model="school_year_id" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
-                        <option value="">Select Year...</option>
-                        @foreach($schoolYears as $year)
-                            <option value="{{ $year->id }}">{{ $year->name }}</option>
-                        @endforeach
-                    </select>
-                    @error('school_year_id') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                    <label for="invoice-school-year" class="block text-sm font-medium text-gray-700 soma-required">Academic Year</label>
+                    <livewire:searchable-select
+                        wire:model="school_year_id"
+                        :options="$schoolYears"
+                        :required="true"
+                        input-id="invoice-school-year"
+                        placeholder="Search academic years..."
+                        :invalid="$errors->has('school_year_id')"
+                        :key="'invoice-school-year-select-'.$errors->has('school_year_id')"
+                    />
+                    <x-field-error field="school_year_id" id="invoice-school-year-error" />
                 </div>
 
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">Amount</label>
-                        <input type="number" wire:model="total_amount" step="0.01" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
-                        @error('total_amount') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                        <label for="invoice-total-amount" class="block text-sm font-medium text-gray-700 soma-required">Amount</label>
+                        <input id="invoice-total-amount" type="number" wire:model="total_amount" aria-required="true" step="0.01" @if ($errors->has('total_amount')) aria-invalid="true" aria-describedby="invoice-total-amount-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                        <x-field-error field="total_amount" id="invoice-total-amount-error" />
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">Due Date</label>
-                        <input type="date" wire:model="due_date" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
-                        @error('due_date') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                        <label for="invoice-due-date" class="block text-sm font-medium text-gray-700 soma-required">Due Date</label>
+                        <input id="invoice-due-date" type="date" wire:model="due_date" aria-required="true" @if ($errors->has('due_date')) aria-invalid="true" aria-describedby="invoice-due-date-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                        <x-field-error field="due_date" id="invoice-due-date-error" />
                     </div>
                 </div>
 
@@ -82,24 +89,26 @@
                     </div>
                 </div>
 
-                <form wire:submit="recordPayment" class="space-y-4">
+                <form wire:submit="recordPayment" novalidate class="space-y-4">
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">Payment Amount</label>
-                        <input type="number" wire:model="payment_amount" step="0.01" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
-                        @error('payment_amount') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                        <label for="payment-amount" class="block text-sm font-medium text-gray-700 soma-required">Payment Amount</label>
+                        <input id="payment-amount" type="number" wire:model="payment_amount" aria-required="true" step="0.01" @if ($errors->has('payment_amount')) aria-invalid="true" aria-describedby="payment-amount-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                        <x-field-error field="payment_amount" id="payment-amount-error" />
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">Method</label>
-                        <select wire:model="payment_method" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                        <label for="payment-method" class="block text-sm font-medium text-gray-700 soma-required">Method</label>
+                        <select id="payment-method" wire:model="payment_method" aria-required="true" @if ($errors->has('payment_method')) aria-invalid="true" aria-describedby="payment-method-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
                             <option value="cash">Cash</option>
                             <option value="mpesa">M-Pesa</option>
                             <option value="bank_transfer">Bank Transfer</option>
                             <option value="cheque">Cheque</option>
                         </select>
+                        <x-field-error field="payment_method" id="payment-method-error" />
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">Reference (Optional)</label>
-                        <input type="text" wire:model="payment_reference" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                        <label for="payment-reference" class="block text-sm font-medium text-gray-700">Reference (Optional)</label>
+                        <input id="payment-reference" type="text" wire:model="payment_reference" @if ($errors->has('payment_reference')) aria-invalid="true" aria-describedby="payment-reference-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                        <x-field-error field="payment_reference" id="payment-reference-error" />
                     </div>
 
                     <button type="submit" class="w-full bg-green-600 text-white py-2 rounded-md text-sm font-medium hover:bg-green-700">

@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Livewire\Concerns\HasFormValidationMessages;
 use App\Models\User;
 use App\Services\StudentService;
 use Illuminate\Validation\Rule;
@@ -11,6 +12,7 @@ use Livewire\WithPagination;
 
 new #[Layout('layouts.admin')] class extends Component
 {
+    use HasFormValidationMessages;
     use WithPagination;
 
     public $name = '';
@@ -45,18 +47,29 @@ new #[Layout('layouts.admin')] class extends Component
             ->where(fn ($query) => $schoolId ? $query->where('school_id', $schoolId) : $query)
             ->ignore($profileId);
 
-        $emailRule = $this->editingStudentId
-            ? 'required|email|unique:users,email,'.$this->editingStudentId
-            : 'required|email|unique:users,email';
-
         return [
             'name' => 'required|string|max:255',
-            'email' => $emailRule,
-            'password' => $this->editingStudentId ? 'nullable|min:8' : 'required|min:8',
-            'admission_no' => $admRule,
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($this->editingStudentId)],
+            'password' => $this->editingStudentId
+                ? 'nullable|string|min:8|max:255'
+                : 'required|string|min:8|max:255',
+            'admission_no' => ['required', 'string', 'max:255', $admRule],
             'date_of_birth' => 'required|date',
-            'guardian_name' => 'required|string',
-            'guardian_phone' => 'required|string',
+            'guardian_name' => 'required|string|max:255',
+            'guardian_phone' => 'required|string|max:32',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'name' => 'full name',
+            'email' => 'email address',
+            'password' => 'password',
+            'admission_no' => 'admission number',
+            'date_of_birth' => 'date of birth',
+            'guardian_name' => 'guardian name',
+            'guardian_phone' => 'guardian phone number',
         ];
     }
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Livewire\Concerns\HasFormValidationMessages;
 use App\Models\User;
 use App\Services\TeacherService;
 use Illuminate\Validation\Rule;
@@ -11,6 +12,7 @@ use Livewire\WithPagination;
 
 new #[Layout('layouts.admin')] class extends Component
 {
+    use HasFormValidationMessages;
     use WithPagination;
 
     public $name = '';
@@ -43,17 +45,27 @@ new #[Layout('layouts.admin')] class extends Component
             ->where(fn ($query) => $schoolId ? $query->where('school_id', $schoolId) : $query)
             ->ignore($profileId);
 
-        $emailRule = $this->editingTeacherId
-            ? 'required|email|unique:users,email,'.$this->editingTeacherId
-            : 'required|email|unique:users,email';
-
         return [
             'name' => 'required|string|max:255',
-            'email' => $emailRule,
-            'password' => $this->editingTeacherId ? 'nullable|min:8' : 'required|min:8',
-            'employee_no' => $employeeRule,
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($this->editingTeacherId)],
+            'password' => $this->editingTeacherId
+                ? 'nullable|string|min:8|max:255'
+                : 'required|string|min:8|max:255',
+            'employee_no' => ['required', 'string', 'max:255', $employeeRule],
             'hire_date' => 'nullable|date',
             'qualification' => 'nullable|string|max:255',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'name' => 'full name',
+            'email' => 'email address',
+            'password' => 'password',
+            'employee_no' => 'employee number',
+            'hire_date' => 'hire date',
+            'qualification' => 'qualification',
         ];
     }
 

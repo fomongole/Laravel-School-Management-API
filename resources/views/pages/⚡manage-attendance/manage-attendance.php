@@ -2,15 +2,19 @@
 
 use App\Enums\AttendanceStatus;
 use App\Enums\UserRole;
+use App\Livewire\Concerns\HasFormValidationMessages;
 use App\Models\AttendanceRecord;
 use App\Models\User;
 use App\Services\AttendanceService;
 use App\Services\SchoolClassService;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
 new #[Layout('layouts.admin')] class extends Component
 {
+    use HasFormValidationMessages;
+
     public $date;
 
     public $school_class_id = '';
@@ -18,6 +22,25 @@ new #[Layout('layouts.admin')] class extends Component
     public $attendance = []; // Array to hold [student_id => status]
 
     public $students = [];
+
+    protected function rules(): array
+    {
+        return [
+            'date' => 'required|date',
+            'school_class_id' => 'required|integer|exists:school_classes,id',
+            'attendance' => 'array',
+            'attendance.*' => ['required', Rule::in(AttendanceStatus::values())],
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'date' => 'attendance date',
+            'school_class_id' => 'class',
+            'attendance.*' => 'attendance status',
+        ];
+    }
 
     public function mount()
     {
@@ -79,6 +102,8 @@ new #[Layout('layouts.admin')] class extends Component
 
     public function save(AttendanceService $service)
     {
+        $this->validate();
+
         if (empty($this->attendance) || ! $this->school_class_id) {
             return;
         }

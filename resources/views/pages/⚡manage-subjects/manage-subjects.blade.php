@@ -14,16 +14,16 @@
             <div class="bg-red-50 text-red-700 p-3 rounded-md mb-4 text-sm">{{ session('error') }}</div>
         @endif
 
-        <form wire:submit="save" class="space-y-4">
+        <form wire:submit="save" novalidate class="space-y-4">
             <div>
-                <label class="block text-sm font-medium text-gray-700">Subject Name</label>
-                <input type="text" wire:model="name" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
-                @error('name') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                <label for="subject-name" class="block text-sm font-medium text-gray-700 soma-required">Subject Name</label>
+                <input id="subject-name" type="text" wire:model="name" aria-required="true" @if ($errors->has('name')) aria-invalid="true" aria-describedby="subject-name-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                <x-field-error field="name" id="subject-name-error" />
             </div>
             <div>
-                <label class="block text-sm font-medium text-gray-700">Code (Optional)</label>
-                <input type="text" wire:model="code" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
-                @error('code') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                <label for="subject-code" class="block text-sm font-medium text-gray-700">Code (Optional)</label>
+                <input id="subject-code" type="text" wire:model="code" @if ($errors->has('code')) aria-invalid="true" aria-describedby="subject-code-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                <x-field-error field="code" id="subject-code-error" />
             </div>
 
             <button type="submit" class="w-full bg-indigo-600 text-white py-2 rounded-md hover:bg-indigo-700 text-sm font-medium">

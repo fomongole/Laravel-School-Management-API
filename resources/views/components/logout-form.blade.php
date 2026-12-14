@@ -1,4 +1,4 @@
-<form action="{{ route('logout') }}" method="POST">
+<form action="{{ route('logout') }}" method="POST" novalidate>
     @csrf
     <button
         type="submit"

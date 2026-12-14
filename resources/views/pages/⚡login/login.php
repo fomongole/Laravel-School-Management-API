@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\HasFormValidationMessages;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
@@ -7,14 +8,32 @@ use Livewire\Component;
 
 new class extends Component
 {
+    use HasFormValidationMessages;
+
     public $email = '';
 
     public $password = '';
 
     protected $rules = [
-        'email' => 'required|email',
-        'password' => 'required',
+        'email' => 'required|email|max:255',
+        'password' => 'required|string|max:255',
     ];
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'email' => 'email address',
+            'password' => 'password',
+        ];
+    }
+
+    protected function customValidationMessages(): array
+    {
+        return [
+            'email.required' => 'Enter your email address.',
+            'password.required' => 'Enter your password.',
+        ];
+    }
 
     public function login()
     {
@@ -40,6 +59,6 @@ new class extends Component
 
         RateLimiter::hit($key, 60);
 
-        $this->addError('email', 'The provided credentials do not match our records.');
+        $this->addError('email', 'The email address or password is incorrect.');
     }
 };

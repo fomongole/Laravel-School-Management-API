@@ -13,57 +13,64 @@
             <div class="bg-green-50 text-green-700 p-3 rounded-md mb-4 text-sm">{{ session('message') }}</div>
         @endif
 
-        <form wire:submit="saveAssessment" class="space-y-4">
+        <form wire:submit="saveAssessment" novalidate class="space-y-4">
             <div>
-                <label class="block text-sm font-medium text-gray-700">Class</label>
-                <select wire:model="school_class_id" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
-                    <option value="">Select Class...</option>
-                    @foreach($classes as $class)
-                        <option value="{{ $class->id }}">{{ $class->name }}</option>
-                    @endforeach
-                </select>
-                @error('school_class_id') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                <label for="assessment-class" class="block text-sm font-medium text-gray-700 soma-required">Class</label>
+                <livewire:searchable-select
+                    wire:model="school_class_id"
+                    :options="$classes"
+                    :required="true"
+                    option-description="schoolYear.name"
+                    input-id="assessment-class"
+                    placeholder="Search classes..."
+                    :invalid="$errors->has('school_class_id')"
+                    :key="'assessment-class-select-'.$errors->has('school_class_id')"
+                />
+                <x-field-error field="school_class_id" id="assessment-class-error" />
             </div>
 
             <div>
-                <label class="block text-sm font-medium text-gray-700">Subject</label>
-                <select wire:model="subject_id" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
-                    <option value="">Select Subject...</option>
-                    @foreach($subjects as $subject)
-                        <option value="{{ $subject->id }}">{{ $subject->name }}</option>
-                    @endforeach
-                </select>
-                @error('subject_id') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                <label for="assessment-subject" class="block text-sm font-medium text-gray-700 soma-required">Subject</label>
+                <livewire:searchable-select
+                    wire:model="subject_id"
+                    :options="$subjects"
+                    :required="true"
+                    input-id="assessment-subject"
+                    placeholder="Search subjects..."
+                    :invalid="$errors->has('subject_id')"
+                    :key="'assessment-subject-select-'.$errors->has('subject_id')"
+                />
+                <x-field-error field="subject_id" id="assessment-subject-error" />
             </div>
 
             <div>
-                <label class="block text-sm font-medium text-gray-700">Assessment Name</label>
-                <input type="text" wire:model="name" placeholder="e.g. Midterm Exam" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
-                @error('name') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                <label for="assessment-name" class="block text-sm font-medium text-gray-700 soma-required">Assessment Name</label>
+                <input id="assessment-name" type="text" wire:model="name" aria-required="true" @if ($errors->has('name')) aria-invalid="true" aria-describedby="assessment-name-error" @endif placeholder="e.g. Midterm Exam" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                <x-field-error field="name" id="assessment-name-error" />
             </div>
 
             <div>
-                <label class="block text-sm font-medium text-gray-700">Type</label>
-                <select wire:model="type" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                <label for="assessment-type" class="block text-sm font-medium text-gray-700 soma-required">Type</label>
+                <select id="assessment-type" wire:model="type" aria-required="true" @if ($errors->has('type')) aria-invalid="true" aria-describedby="assessment-type-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
                     <option value="quiz">Quiz</option>
                     <option value="test">Test</option>
                     <option value="exam">Exam</option>
                     <option value="assignment">Assignment</option>
                     <option value="project">Project</option>
                 </select>
-                @error('type') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                <x-field-error field="type" id="assessment-type-error" />
             </div>
 
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700">Max Score</label>
-                    <input type="number" wire:model="max_score" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
-                    @error('max_score') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                    <label for="assessment-max-score" class="block text-sm font-medium text-gray-700 soma-required">Max Score</label>
+                    <input id="assessment-max-score" type="number" wire:model="max_score" aria-required="true" @if ($errors->has('max_score')) aria-invalid="true" aria-describedby="assessment-max-score-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                    <x-field-error field="max_score" id="assessment-max-score-error" />
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700">Date</label>
-                    <input type="date" wire:model="date" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
-                    @error('date') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                    <label for="assessment-date" class="block text-sm font-medium text-gray-700 soma-required">Date</label>
+                    <input id="assessment-date" type="date" wire:model="date" aria-required="true" @if ($errors->has('date')) aria-invalid="true" aria-describedby="assessment-date-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                    <x-field-error field="date" id="assessment-date-error" />
                 </div>
             </div>
 
@@ -132,30 +139,34 @@
                 @if($students->isEmpty())
                     <div class="p-6 text-center text-gray-500">No students enrolled in this class.</div>
                 @else
-                    <table class="min-w-full divide-y divide-gray-200">
-                        <tbody class="bg-white divide-y divide-gray-200">
-                            @foreach ($students as $index => $student)
-                                <tr>
-                                    <td class="px-6 py-3 whitespace-nowrap">
-                                        <div class="text-sm font-medium text-gray-900">{{ $student->name }}</div>
-                                        <div class="text-xs text-gray-500">{{ $student->studentProfile?->admission_no }}</div>
-                                    </td>
-                                    <td class="px-6 py-3 whitespace-nowrap text-right">
-                                        <input type="number" wire:model="marks.{{ $student->id }}"
-                                            step="0.01" min="0" max="{{ $selectedAssessment->max_score }}"
-                                            placeholder="Score"
-                                            class="w-32 rounded-md border-gray-300 text-sm text-right focus:border-indigo-500 focus:ring-indigo-500">
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                    <form wire:submit="saveMarks" novalidate>
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                @foreach ($students as $student)
+                                    <tr>
+                                        <td class="px-6 py-3 whitespace-nowrap">
+                                            <div class="text-sm font-medium text-gray-900">{{ $student->name }}</div>
+                                            <div class="text-xs text-gray-500">{{ $student->studentProfile?->admission_no }}</div>
+                                        </td>
+                                        <td class="px-6 py-3 whitespace-nowrap text-right">
+                                            <input id="mark-{{ $student->id }}" type="number" wire:model="marks.{{ $student->id }}"
+                                                step="0.01" min="0" max="{{ $selectedAssessment->max_score }}"
+                                                placeholder="Score"
+                                                @if ($errors->has('marks.'.$student->id)) aria-invalid="true" aria-describedby="mark-{{ $student->id }}-error" @endif
+                                                class="w-32 rounded-md border-gray-300 text-sm text-right focus:border-indigo-500 focus:ring-indigo-500">
+                                            <x-field-error :field="'marks.'.$student->id" :id="'mark-'.$student->id.'-error'" />
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
 
-                    <div class="p-4 border-t border-gray-200 flex justify-end bg-gray-50">
-                        <button wire:click="saveMarks" class="bg-indigo-600 text-white py-2 px-6 rounded-md text-sm font-medium hover:bg-indigo-700">
-                            Save All Marks
-                        </button>
-                    </div>
+                        <div class="p-4 border-t border-gray-200 flex justify-end bg-gray-50">
+                            <button type="submit" class="bg-indigo-600 text-white py-2 px-6 rounded-md text-sm font-medium hover:bg-indigo-700">
+                                Save All Marks
+                            </button>
+                        </div>
+                    </form>
                 @endif
             </div>
         @endif

@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\HasFormValidationMessages;
 use App\Models\SchoolYear;
 use App\Services\SchoolYearService;
 use Illuminate\Validation\Rule;
@@ -10,6 +11,7 @@ use Livewire\WithPagination;
 
 new #[Layout('layouts.admin')] class extends Component
 {
+    use HasFormValidationMessages;
     use WithPagination;
 
     public $name = '';
@@ -36,6 +38,16 @@ new #[Layout('layouts.admin')] class extends Component
             'start_date' => 'required|date',
             'end_date' => 'required|date|after:start_date',
             'is_active' => 'boolean',
+        ];
+    }
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'name' => 'school year name',
+            'start_date' => 'start date',
+            'end_date' => 'end date',
+            'is_active' => 'active status',
         ];
     }
 

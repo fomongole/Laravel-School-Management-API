@@ -1,10 +1,12 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Livewire\Concerns\HasFormValidationMessages;
 use App\Models\Invoice;
 use App\Models\User;
 use App\Services\FinanceService;
 use App\Services\SchoolYearService;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -12,6 +14,7 @@ use Livewire\WithPagination;
 
 new #[Layout('layouts.admin')] class extends Component
 {
+    use HasFormValidationMessages;
     use WithPagination;
 
     // Invoice Creation
@@ -38,11 +41,24 @@ new #[Layout('layouts.admin')] class extends Component
     }
 
     protected $invoiceRules = [
-        'student_id' => 'required|exists:users,id',
-        'school_year_id' => 'required|exists:school_years,id',
-        'total_amount' => 'required|numeric|min:1',
+        'student_id' => 'required|integer|exists:users,id',
+        'school_year_id' => 'required|integer|exists:school_years,id',
+        'total_amount' => 'required|numeric|decimal:0,2|min:1|max:99999999.99',
         'due_date' => 'required|date',
     ];
+
+    protected function validationAttributes(): array
+    {
+        return [
+            'student_id' => 'student',
+            'school_year_id' => 'academic year',
+            'total_amount' => 'invoice amount',
+            'due_date' => 'due date',
+            'payment_amount' => 'payment amount',
+            'payment_method' => 'payment method',
+            'payment_reference' => 'payment reference',
+        ];
+    }
 
     public function createInvoice(FinanceService $service)
     {
@@ -80,8 +96,9 @@ new #[Layout('layouts.admin')] class extends Component
     public function recordPayment(FinanceService $service)
     {
         $this->validate([
-            'payment_amount' => 'required|numeric|min:0.01',
-            'payment_method' => 'required|string',
+            'payment_amount' => 'required|numeric|decimal:0,2|min:0.01|max:99999999.99',
+            'payment_method' => ['required', 'string', Rule::in(['cash', 'mpesa', 'bank_transfer', 'cheque'])],
+            'payment_reference' => 'nullable|string|max:255',
         ]);
 
         try {

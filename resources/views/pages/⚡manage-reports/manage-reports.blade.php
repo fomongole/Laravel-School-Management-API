@@ -1,12 +1,18 @@
-<div class="max-w-3xl mx-auto">
+<div>
     <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 mb-6">
-        <label class="block text-lg font-medium text-gray-900 mb-2">Select a Student to Generate Report</label>
-        <select wire:model.live="selectedStudentId" class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
-            <option value="">Choose a student...</option>
-            @foreach($students as $student)
-                <option value="{{ $student->id }}">{{ $student->name }} ({{ $student->studentProfile?->admission_no ?? 'No Adm' }})</option>
-            @endforeach
-        </select>
+        <label for="report-student" class="block text-lg font-medium text-gray-900 soma-required mb-2">Select a Student to Generate Report</label>
+        <livewire:searchable-select
+            wire:model.live="selectedStudentId"
+            :options="$students"
+            :invalid="$errors->has('selectedStudentId')"
+            :required="true"
+            option-description="studentProfile.admission_no"
+            input-id="report-student"
+            placeholder="Search students..."
+            :live="true"
+            :key="'report-student-select'"
+        />
+        <x-field-error field="selectedStudentId" id="report-student-error" />
     </div>
 
     @if($report)

@@ -8,20 +8,28 @@
         <div class="bg-red-50 text-red-700 p-3 rounded-md mb-4 text-sm">{{ session('error') }}</div>
     @endif
 
+    <form wire:submit="save" novalidate>
     <!-- Filters -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+    <div class="grid max-w-3xl grid-cols-1 gap-4 mb-6 sm:grid-cols-2">
         <div>
-            <label class="block text-sm font-medium text-gray-700">Date</label>
-            <input type="date" wire:model.live="date" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+            <label for="attendance-date" class="block text-sm font-medium text-gray-700 soma-required">Date</label>
+            <input id="attendance-date" type="date" wire:model.live="date" aria-required="true" @if ($errors->has('date')) aria-invalid="true" aria-describedby="attendance-date-error" @endif class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+            <x-field-error field="date" id="attendance-date-error" />
         </div>
         <div>
-            <label class="block text-sm font-medium text-gray-700">Class</label>
-            <select wire:model.live="school_class_id" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
-                <option value="">Select a Class...</option>
-                @foreach($classes as $class)
-                    <option value="{{ $class->id }}">{{ $class->name }} ({{ $class->schoolYear->name ?? '' }})</option>
-                @endforeach
-            </select>
+            <label for="attendance-class" class="block text-sm font-medium text-gray-700 soma-required">Class</label>
+            <livewire:searchable-select
+                wire:model.live="school_class_id"
+                :options="$classes"
+                :required="true"
+                :invalid="$errors->has('school_class_id')"
+                option-description="schoolYear.name"
+                input-id="attendance-class"
+                placeholder="Search classes..."
+                :live="true"
+                :key="'attendance-class-select-'.$errors->has('school_class_id')"
+            />
+            <x-field-error field="school_class_id" id="attendance-class-error" />
         </div>
     </div>
 
@@ -33,7 +41,7 @@
         </div>
 
         <!-- Student List -->
-        <div class="border border-gray-200 rounded-lg overflow-hidden">
+        <div class="overflow-hidden">
             <table class="min-w-full divide-y divide-gray-200">
                 <thead class="bg-gray-50">
                     <tr>
@@ -52,11 +60,12 @@
                                 <div class="flex justify-center space-x-4">
                                     @foreach(\App\Enums\AttendanceStatus::cases() as $status)
                                         <label class="inline-flex items-center">
-                                            <input type="radio" wire:model="attendance.{{ $student->id }}" value="{{ $status->value }}" class="form-radio text-indigo-600 focus:ring-indigo-500">
+                                            <input type="radio" wire:model="attendance.{{ $student->id }}" value="{{ $status->value }}" @if ($errors->has('attendance.'.$student->id)) aria-invalid="true" aria-describedby="attendance-{{ $student->id }}-error" @endif class="form-radio text-indigo-600 focus:ring-indigo-500">
                                             <span class="ml-2 text-sm text-gray-700 capitalize">{{ $status->value }}</span>
                                         </label>
                                     @endforeach
                                 </div>
+                                <x-field-error :field="'attendance.'.$student->id" :id="'attendance-'.$student->id.'-error'" />
                             </td>
                         </tr>
                     @endforeach
@@ -65,7 +74,7 @@
         </div>
 
         <div class="mt-6 flex justify-end">
-            <button wire:click="save" wire:loading.attr="disabled" class="bg-indigo-600 text-white py-2 px-6 rounded-md hover:bg-indigo-700 text-sm font-medium">
+            <button type="submit" wire:loading.attr="disabled" wire:target="save" class="bg-indigo-600 text-white py-2 px-6 rounded-md hover:bg-indigo-700 text-sm font-medium">
                 <span wire:loading.remove wire:target="save">Save Attendance</span>
                 <span wire:loading wire:target="save">Saving...</span>
             </button>
@@ -79,4 +88,5 @@
             Select a class to start taking attendance.
         </div>
     @endif
+    </form>
 </div>

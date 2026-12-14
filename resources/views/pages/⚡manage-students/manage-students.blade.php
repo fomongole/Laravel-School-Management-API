@@ -11,20 +11,48 @@
             <div class="bg-green-50 text-green-700 p-3 rounded-md mb-4 text-sm">{{ session('message') }}</div>
         @endif
 
-        <form wire:submit="save" class="space-y-4">
+        <form wire:submit="save" novalidate class="space-y-4">
             <!-- Inputs omitted for brevity, they are exactly the same as before -->
-            <div><label class="block text-sm font-medium text-gray-700">Full Name</label><input type="text" wire:model="name" class="mt-1 block w-full rounded-md border-gray-300 text-sm">@error('name') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror</div>
-            <div class="grid grid-cols-2 gap-4">
-                <div><label class="block text-sm font-medium text-gray-700">Email</label><input type="email" wire:model="email" class="mt-1 block w-full rounded-md border-gray-300 text-sm">@error('email') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror</div>
-                <div><label class="block text-sm font-medium text-gray-700">Password {{ $editingStudentId ? '(Leave blank to keep)' : '' }}</label><input type="password" wire:model="password" class="mt-1 block w-full rounded-md border-gray-300 text-sm">@error('password') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror</div>
+            <div>
+                <label for="student-name" class="block text-sm font-medium text-gray-700 soma-required">Full Name</label>
+                <input id="student-name" type="text" wire:model="name" aria-required="true" @if ($errors->has('name')) aria-invalid="true" aria-describedby="student-name-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                <x-field-error field="name" id="student-name-error" />
             </div>
             <div class="grid grid-cols-2 gap-4">
-                <div><label class="block text-sm font-medium text-gray-700">Admission No</label><input type="text" wire:model="admission_no" class="mt-1 block w-full rounded-md border-gray-300 text-sm">@error('admission_no') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror</div>
-                <div><label class="block text-sm font-medium text-gray-700">Date of Birth</label><input type="date" wire:model="date_of_birth" class="mt-1 block w-full rounded-md border-gray-300 text-sm">@error('date_of_birth') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror</div>
+                <div>
+                    <label for="student-email" class="block text-sm font-medium text-gray-700 soma-required">Email</label>
+                    <input id="student-email" type="email" wire:model="email" aria-required="true" @if ($errors->has('email')) aria-invalid="true" aria-describedby="student-email-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                    <x-field-error field="email" id="student-email-error" />
+                </div>
+                <div>
+                    <label for="student-password" class="block text-sm font-medium text-gray-700 {{ $editingStudentId ? '' : 'soma-required' }}">Password {{ $editingStudentId ? '(Leave blank to keep)' : '' }}</label>
+                    <input id="student-password" type="password" wire:model="password" @if (! $editingStudentId) aria-required="true" @endif @if ($errors->has('password')) aria-invalid="true" aria-describedby="student-password-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                    <x-field-error field="password" id="student-password-error" />
+                </div>
             </div>
             <div class="grid grid-cols-2 gap-4">
-                <div><label class="block text-sm font-medium text-gray-700">Guardian Name</label><input type="text" wire:model="guardian_name" class="mt-1 block w-full rounded-md border-gray-300 text-sm">@error('guardian_name') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror</div>
-                <div><label class="block text-sm font-medium text-gray-700">Guardian Phone</label><input type="text" wire:model="guardian_phone" class="mt-1 block w-full rounded-md border-gray-300 text-sm">@error('guardian_phone') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror</div>
+                <div>
+                    <label for="student-admission-no" class="block text-sm font-medium text-gray-700 soma-required">Admission No</label>
+                    <input id="student-admission-no" type="text" wire:model="admission_no" aria-required="true" @if ($errors->has('admission_no')) aria-invalid="true" aria-describedby="student-admission-no-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                    <x-field-error field="admission_no" id="student-admission-no-error" />
+                </div>
+                <div>
+                    <label for="student-date-of-birth" class="block text-sm font-medium text-gray-700 soma-required">Date of Birth</label>
+                    <input id="student-date-of-birth" type="date" wire:model="date_of_birth" aria-required="true" @if ($errors->has('date_of_birth')) aria-invalid="true" aria-describedby="student-date-of-birth-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                    <x-field-error field="date_of_birth" id="student-date-of-birth-error" />
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label for="student-guardian-name" class="block text-sm font-medium text-gray-700 soma-required">Guardian Name</label>
+                    <input id="student-guardian-name" type="text" wire:model="guardian_name" aria-required="true" @if ($errors->has('guardian_name')) aria-invalid="true" aria-describedby="student-guardian-name-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                    <x-field-error field="guardian_name" id="student-guardian-name-error" />
+                </div>
+                <div>
+                    <label for="student-guardian-phone" class="block text-sm font-medium text-gray-700 soma-required">Guardian Phone</label>
+                    <input id="student-guardian-phone" type="text" wire:model="guardian_phone" aria-required="true" @if ($errors->has('guardian_phone')) aria-invalid="true" aria-describedby="student-guardian-phone-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                    <x-field-error field="guardian_phone" id="student-guardian-phone-error" />
+                </div>
             </div>
 
             <button type="submit" class="w-full bg-indigo-600 text-white py-2 rounded-md hover:bg-indigo-700 text-sm font-medium">

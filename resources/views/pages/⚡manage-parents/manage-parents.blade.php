@@ -11,26 +11,55 @@
             <div class="bg-green-50 text-green-700 p-3 rounded-md mb-4 text-sm">{{ session('message') }}</div>
         @endif
 
-        <form wire:submit="save" class="space-y-4">
-            <div><label class="block text-sm font-medium text-gray-700">Full Name</label><input type="text" wire:model="name" class="mt-1 block w-full rounded-md border-gray-300 text-sm">@error('name') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror</div>
-            <div class="grid grid-cols-2 gap-4">
-                <div><label class="block text-sm font-medium text-gray-700">Email</label><input type="email" wire:model="email" class="mt-1 block w-full rounded-md border-gray-300 text-sm">@error('email') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror</div>
-                <div><label class="block text-sm font-medium text-gray-700">Password {{ $editingParentId ? '(Leave blank to keep)' : '' }}</label><input type="password" wire:model="password" class="mt-1 block w-full rounded-md border-gray-300 text-sm">@error('password') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror</div>
-            </div>
-            <div class="grid grid-cols-2 gap-4">
-                <div><label class="block text-sm font-medium text-gray-700">Phone</label><input type="text" wire:model="phone" class="mt-1 block w-full rounded-md border-gray-300 text-sm">@error('phone') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror</div>
-                <div><label class="block text-sm font-medium text-gray-700">Relationship</label><input type="text" wire:model="relationship" class="mt-1 block w-full rounded-md border-gray-300 text-sm">@error('relationship') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror</div>
-            </div>
-            <div><label class="block text-sm font-medium text-gray-700">Occupation</label><input type="text" wire:model="occupation" class="mt-1 block w-full rounded-md border-gray-300 text-sm">@error('occupation') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror</div>
+        <form wire:submit="save" novalidate class="space-y-4">
             <div>
-                <label class="block text-sm font-medium text-gray-700">Linked Students</label>
-                <select wire:model="student_ids" multiple size="4" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
-                    @foreach($students as $student)
-                        <option value="{{ $student->id }}">{{ $student->name }} ({{ $student->studentProfile?->admission_no ?? 'No Adm No' }})</option>
-                    @endforeach
-                </select>
-                <p class="text-xs text-gray-500 mt-1">Hold Ctrl/Cmd to select more than one.</p>
-                @error('student_ids.*') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                <label for="parent-name" class="block text-sm font-medium text-gray-700 soma-required">Full Name</label>
+                <input id="parent-name" type="text" wire:model="name" aria-required="true" @if ($errors->has('name')) aria-invalid="true" aria-describedby="parent-name-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                <x-field-error field="name" id="parent-name-error" />
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label for="parent-email" class="block text-sm font-medium text-gray-700 soma-required">Email</label>
+                    <input id="parent-email" type="email" wire:model="email" aria-required="true" @if ($errors->has('email')) aria-invalid="true" aria-describedby="parent-email-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                    <x-field-error field="email" id="parent-email-error" />
+                </div>
+                <div>
+                    <label for="parent-password" class="block text-sm font-medium text-gray-700 {{ $editingParentId ? '' : 'soma-required' }}">Password {{ $editingParentId ? '(Leave blank to keep)' : '' }}</label>
+                    <input id="parent-password" type="password" wire:model="password" @if (! $editingParentId) aria-required="true" @endif @if ($errors->has('password')) aria-invalid="true" aria-describedby="parent-password-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                    <x-field-error field="password" id="parent-password-error" />
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label for="parent-phone" class="block text-sm font-medium text-gray-700">Phone</label>
+                    <input id="parent-phone" type="text" wire:model="phone" @if ($errors->has('phone')) aria-invalid="true" aria-describedby="parent-phone-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                    <x-field-error field="phone" id="parent-phone-error" />
+                </div>
+                <div>
+                    <label for="parent-relationship" class="block text-sm font-medium text-gray-700">Relationship</label>
+                    <input id="parent-relationship" type="text" wire:model="relationship" @if ($errors->has('relationship')) aria-invalid="true" aria-describedby="parent-relationship-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                    <x-field-error field="relationship" id="parent-relationship-error" />
+                </div>
+            </div>
+            <div>
+                <label for="parent-occupation" class="block text-sm font-medium text-gray-700">Occupation</label>
+                <input id="parent-occupation" type="text" wire:model="occupation" @if ($errors->has('occupation')) aria-invalid="true" aria-describedby="parent-occupation-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                <x-field-error field="occupation" id="parent-occupation-error" />
+            </div>
+            <div>
+                <label for="parent-students" class="block text-sm font-medium text-gray-700">Linked Students</label>
+                <livewire:searchable-select
+                    wire:model="student_ids"
+                    :options="$students"
+                    option-description="studentProfile.admission_no"
+                    input-id="parent-students"
+                    placeholder="Search and select students..."
+                    :multiple="true"
+                    :invalid="$errors->has('student_ids') || count($errors->get('student_ids.*')) > 0"
+                    :key="'parent-linked-students-select-'.($errors->has('student_ids') || count($errors->get('student_ids.*')) > 0)"
+                />
+                <p class="mt-1 text-xs text-gray-500">Search and select one or more students.</p>
+                <x-field-error field="student_ids.*" id="parent-students-error" />
             </div>
 
             <button type="submit" class="w-full bg-indigo-600 text-white py-2 rounded-md hover:bg-indigo-700 text-sm font-medium">
