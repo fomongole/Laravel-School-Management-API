@@ -21,9 +21,41 @@
         @endif
 
         <form wire:submit="save" novalidate class="space-y-4">
+            @unless($editingYearId)
+                @if(auth()->user()->role === \App\Enums\UserRole::SUPER_ADMIN)
+                    <div>
+                        <label for="school-year-school" class="block text-sm font-medium text-gray-700 soma-required">School</label>
+                        <livewire:searchable-select
+                            wire:model="school_id"
+                            :options="$schools"
+                            :required="true"
+                            input-id="school-year-school"
+                            placeholder="Search schools..."
+                            :invalid="$errors->has('school_id')"
+                            :key="'school-year-school-select-'.$errors->has('school_id')"
+                        />
+                        <x-field-error field="school_id" id="school-year-school-error" />
+                    </div>
+                @endif
+            @endunless
+
             <div>
                 <label for="school-year-name" class="block text-sm font-medium text-gray-700 soma-required">Name (e.g., 2025/2026)</label>
-                <input id="school-year-name" type="text" wire:model="name" aria-required="true" @if ($errors->has('name')) aria-invalid="true" aria-describedby="school-year-name-error" @endif class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+                <input
+                    id="school-year-name"
+                    type="text"
+                    wire:model="name"
+                    x-data="somaAcademicYear"
+                    x-on:input="format($event)"
+                    inputmode="numeric"
+                    maxlength="9"
+                    placeholder="----/----"
+                    autocomplete="off"
+                    aria-required="true"
+                    @if ($errors->has('name')) aria-invalid="true" aria-describedby="school-year-name-error" @endif
+                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
+                >
+                <p class="mt-1 text-xs text-gray-500">Type the years only — the slash is added for you.</p>
                 <x-field-error field="name" id="school-year-name-error" />
             </div>
 

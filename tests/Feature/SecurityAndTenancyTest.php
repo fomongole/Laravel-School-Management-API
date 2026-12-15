@@ -221,23 +221,26 @@ describe('Finance hardening', function () {
         ])->assertStatus(422);
     });
 
-    it('allows the same admission number in two different schools', function () {
+    it('issues each school its own admission number sequence', function () {
+        $this->travelTo('2026-03-01');
+
         $superAdmin = User::factory()->create(['school_id' => null, 'role' => UserRole::SUPER_ADMIN]);
 
+        // Both schools are fresh, so both start their own sequence at 0001.
         foreach ([School::factory()->create(), School::factory()->create()] as $i => $school) {
             $this->actingAs($superAdmin, 'sanctum')->postJson('/api/students', [
                 'school_id' => $school->id,
                 'name' => "Student {$i}",
                 'email' => "student{$i}@example.com",
                 'password' => 'Password123!',
-                'admission_no' => 'ADM-001',
                 'date_of_birth' => '2010-01-01',
                 'guardian_name' => 'G',
                 'guardian_phone' => '1',
             ])->assertStatus(201);
         }
 
-        expect(StudentProfile::where('admission_no', 'ADM-001')->count())->toBe(2);
+        // The same number is valid in two schools because uniqueness is scoped per tenant.
+        expect(StudentProfile::where('admission_no', 'ADM-2026-0001')->count())->toBe(2);
     });
 });
 

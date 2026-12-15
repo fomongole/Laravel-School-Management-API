@@ -16,6 +16,19 @@ class UpdateSchoolYearRequest extends FormRequest
         return in_array($this->user()->role, [UserRole::ADMIN, UserRole::SUPER_ADMIN]);
     }
 
+    /**
+     * Accept "20252026", "2025-2026" or "2025 / 2026" and store the canonical label.
+     * Values without any digits are left alone so validation can reject them clearly.
+     */
+    protected function prepareForValidation(): void
+    {
+        $name = $this->input('name');
+
+        if (is_string($name) && preg_match('/\d/', $name) === 1) {
+            $this->merge(['name' => SchoolYear::normalizeName($name)]);
+        }
+    }
+
     public function rules(): array
     {
         /** @var SchoolYear|null $schoolYear */
@@ -23,7 +36,7 @@ class UpdateSchoolYearRequest extends FormRequest
 
         return [
             'name' => [
-                'sometimes', 'required', 'string', 'max:255',
+                'sometimes', 'required', 'string', 'regex:'.SchoolYear::NAME_PATTERN,
                 Rule::unique('school_years')
                     ->where('school_id', $schoolYear?->school_id)
                     ->ignore($schoolYear?->id),

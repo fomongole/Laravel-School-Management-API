@@ -2,6 +2,7 @@
 
 use App\Enums\UserRole;
 use App\Livewire\Concerns\HasFormValidationMessages;
+use App\Livewire\Concerns\HasSchoolSelector;
 use App\Models\User;
 use App\Services\StudentService;
 use Illuminate\Validation\Rule;
@@ -13,6 +14,7 @@ use Livewire\WithPagination;
 new #[Layout('layouts.admin')] class extends Component
 {
     use HasFormValidationMessages;
+    use HasSchoolSelector;
     use WithPagination;
 
     public $name = '';
@@ -21,7 +23,8 @@ new #[Layout('layouts.admin')] class extends Component
 
     public $password = '';
 
-    public $admission_no = '';
+    /** Read-only admission number shown while editing; the system issues it on create. */
+    public $editingAdmissionNo = null;
 
     public $date_of_birth = '';
 
@@ -35,38 +38,27 @@ new #[Layout('layouts.admin')] class extends Component
 
     protected function rules()
     {
-        // Admission numbers are unique per school, not globally.
-        $schoolId = auth()->user()->role === UserRole::SUPER_ADMIN
-            ? null
-            : auth()->user()->school_id;
-        $profileId = $this->editingStudentId
-            ? User::with('studentProfile')->find($this->editingStudentId)?->studentProfile?->id
-            : null;
-
-        $admRule = Rule::unique('student_profiles', 'admission_no')
-            ->where(fn ($query) => $schoolId ? $query->where('school_id', $schoolId) : $query)
-            ->ignore($profileId);
-
+        // Admission numbers are issued by the school's own sequence, so they are not
+        // validated from form input and cannot be edited.
         return [
             'name' => 'required|string|max:255',
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($this->editingStudentId)],
             'password' => $this->editingStudentId
                 ? 'nullable|string|min:8|max:255'
                 : 'required|string|min:8|max:255',
-            'admission_no' => ['required', 'string', 'max:255', $admRule],
             'date_of_birth' => 'required|date',
             'guardian_name' => 'required|string|max:255',
             'guardian_phone' => 'required|string|max:32',
-        ];
+        ] + $this->schoolRules((bool) $this->editingStudentId);
     }
 
     protected function validationAttributes(): array
     {
         return [
+            'school_id' => 'school',
             'name' => 'full name',
             'email' => 'email address',
             'password' => 'password',
-            'admission_no' => 'admission number',
             'date_of_birth' => 'date of birth',
             'guardian_name' => 'guardian name',
             'guardian_phone' => 'guardian phone number',
@@ -89,7 +81,7 @@ new #[Layout('layouts.admin')] class extends Component
                 $this->cancelEdit();
             } else {
                 $service->create($this->all(), auth()->user());
-                $this->reset(['name', 'email', 'password', 'admission_no', 'date_of_birth', 'guardian_name', 'guardian_phone']);
+                $this->reset(['name', 'email', 'password', 'date_of_birth', 'guardian_name', 'guardian_phone']);
                 session()->flash('message', 'Student onboarded successfully.');
             }
         } catch (ValidationException $e) {
@@ -109,9 +101,9 @@ new #[Layout('layouts.admin')] class extends Component
         }
         $student = $query->findOrFail($id);
         $this->editingStudentId = $id;
+        $this->editingAdmissionNo = $student->studentProfile?->admission_no;
         $this->name = $student->name;
         $this->email = $student->email;
-        $this->admission_no = $student->studentProfile?->admission_no;
         $this->date_of_birth = $student->studentProfile?->date_of_birth?->format('Y-m-d');
         $this->guardian_name = $student->studentProfile?->guardian_name;
         $this->guardian_phone = $student->studentProfile?->guardian_phone;
@@ -120,7 +112,7 @@ new #[Layout('layouts.admin')] class extends Component
 
     public function cancelEdit()
     {
-        $this->reset(['editingStudentId', 'name', 'email', 'password', 'admission_no', 'date_of_birth', 'guardian_name', 'guardian_phone']);
+        $this->reset(['editingStudentId', 'editingAdmissionNo', 'name', 'email', 'password', 'date_of_birth', 'guardian_name', 'guardian_phone']);
         $this->resetValidation();
     }
 
@@ -143,6 +135,9 @@ new #[Layout('layouts.admin')] class extends Component
 
     public function render(StudentService $service)
     {
-        return $this->view(['students' => $service->getForUser(auth()->user())]);
+        return $this->view([
+            'students' => $service->getForUser(auth()->user()),
+            'schools' => $this->availableSchools(),
+        ]);
     }
 };

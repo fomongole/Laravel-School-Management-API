@@ -15,6 +15,24 @@
         @endif
 
         <form wire:submit="save" novalidate class="space-y-4">
+            @unless($editingSubjectId)
+                @if(auth()->user()->role === \App\Enums\UserRole::SUPER_ADMIN)
+                    <div>
+                        <label for="subject-school" class="block text-sm font-medium text-gray-700 soma-required">School</label>
+                        <livewire:searchable-select
+                            wire:model="school_id"
+                            :options="$schools"
+                            :required="true"
+                            input-id="subject-school"
+                            placeholder="Search schools..."
+                            :invalid="$errors->has('school_id')"
+                            :key="'subject-school-select-'.$errors->has('school_id')"
+                        />
+                        <x-field-error field="school_id" id="subject-school-error" />
+                    </div>
+                @endif
+            @endunless
+
             <div>
                 <label for="subject-name" class="block text-sm font-medium text-gray-700 soma-required">Subject Name</label>
                 <input id="subject-name" type="text" wire:model="name" aria-required="true" @if ($errors->has('name')) aria-invalid="true" aria-describedby="subject-name-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">

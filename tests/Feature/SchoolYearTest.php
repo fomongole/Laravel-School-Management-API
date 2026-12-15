@@ -85,6 +85,36 @@ describe('School Year API', function () {
         ]);
     });
 
+    it('adds the slash to a school year created with digits only', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->postJson('/api/school-years', [
+                'name' => '20252026',
+                'start_date' => '2025-09-01',
+                'end_date' => '2026-06-30',
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.name', '2025/2026');
+
+        $this->assertDatabaseHas('school_years', ['school_id' => $school->id, 'name' => '2025/2026']);
+    });
+
+    it('rejects a school year label that is not two years', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->postJson('/api/school-years', [
+                'name' => 'Academic Year',
+                'start_date' => '2025-09-01',
+                'end_date' => '2026-06-30',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['name']);
+    });
+
     it('deactivates previous school years when a new one is marked as active', function () {
         $school = School::factory()->create();
         $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
@@ -119,11 +149,11 @@ describe('School Year API', function () {
 
         $this->actingAs($admin, 'sanctum')
             ->patchJson("/api/school-years/{$target->id}", [
-                'name' => 'Renamed Year',
+                'name' => '2025/2026',
                 'is_active' => true,
             ])
             ->assertStatus(200)
-            ->assertJsonPath('data.name', 'Renamed Year')
+            ->assertJsonPath('data.name', '2025/2026')
             ->assertJsonPath('data.is_active', true);
 
         $this->assertDatabaseHas('school_years', ['id' => $current->id, 'is_active' => false]);

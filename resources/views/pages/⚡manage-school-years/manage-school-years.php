@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Concerns\HasFormValidationMessages;
+use App\Livewire\Concerns\HasSchoolSelector;
 use App\Models\SchoolYear;
 use App\Services\SchoolYearService;
 use Illuminate\Validation\Rule;
@@ -12,6 +13,7 @@ use Livewire\WithPagination;
 new #[Layout('layouts.admin')] class extends Component
 {
     use HasFormValidationMessages;
+    use HasSchoolSelector;
     use WithPagination;
 
     public $name = '';
@@ -28,27 +30,55 @@ new #[Layout('layouts.admin')] class extends Component
 
     protected function rules()
     {
+        $schoolId = $this->schoolIdForValidation(
+            $this->editingYearId ? SchoolYear::find($this->editingYearId)?->school_id : null
+        );
+
         return [
             'name' => [
-                'required', 'string', 'max:255',
+                'required', 'string', 'regex:'.SchoolYear::NAME_PATTERN,
                 Rule::unique('school_years', 'name')
-                    ->where('school_id', auth()->user()->school_id)
+                    ->where('school_id', $schoolId)
                     ->ignore($this->editingYearId),
             ],
             'start_date' => 'required|date',
             'end_date' => 'required|date|after:start_date',
             'is_active' => 'boolean',
-        ];
+        ] + $this->schoolRules((bool) $this->editingYearId);
     }
 
     protected function validationAttributes(): array
     {
         return [
-            'name' => 'school year name',
+            'school_id' => 'school',
+            'name' => 'school year',
             'start_date' => 'start date',
             'end_date' => 'end date',
             'is_active' => 'active status',
         ];
+    }
+
+    protected function customValidationMessages(): array
+    {
+        return [
+            'name.regex' => 'Write the school year as two consecutive years, e.g. 2025/2026.',
+        ];
+    }
+
+    /**
+     * The client adds the slash as the user types; normalizing again on the server keeps
+     * pasted values such as "20252026" canonical before validation runs. Values without any
+     * digits are left alone so the "two years" message is the one the user sees.
+     */
+    public function updatedName(): void
+    {
+        $name = (string) $this->name;
+
+        if (preg_match('/\d/', $name) === 1) {
+            $this->name = SchoolYear::normalizeName($name);
+        }
+
+        $this->resetValidation('name');
     }
 
     public function save(SchoolYearService $service)
@@ -118,6 +148,7 @@ new #[Layout('layouts.admin')] class extends Component
     public function render(SchoolYearService $service)
     {
         return $this->view([
+            'schools' => $this->availableSchools(),
             // Reusing the Service to fetch the data
             'years' => $service->getForUser(auth()->user()),
         ]);

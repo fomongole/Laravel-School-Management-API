@@ -10,14 +10,16 @@ uses(RefreshDatabase::class);
 describe('Teacher Onboarding API', function () {
 
     it('allows an admin to create a teacher with a profile', function () {
+        $this->travelTo('2026-03-01');
+
         $school = School::factory()->create();
         $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
 
+        // The employee number is issued by the school's sequence, not supplied by the client.
         $payload = [
             'name' => 'Jane Teacher',
             'email' => 'jane@school.com',
             'password' => 'Password123!',
-            'employee_no' => 'EMP-001',
             'qualification' => 'BSc Education',
         ];
 
@@ -26,7 +28,7 @@ describe('Teacher Onboarding API', function () {
 
         $response->assertStatus(201)
             ->assertJsonPath('data.name', 'Jane Teacher')
-            ->assertJsonPath('data.employee_no', 'EMP-001')
+            ->assertJsonPath('data.employee_no', 'EMP-2026-0001')
             ->assertJsonPath('data.role', UserRole::TEACHER->value);
 
         // Prove both tables were updated
@@ -35,9 +37,31 @@ describe('Teacher Onboarding API', function () {
             'role' => UserRole::TEACHER->value,
         ]);
         $this->assertDatabaseHas('teacher_profiles', [
-            'employee_no' => 'EMP-001',
+            'employee_no' => 'EMP-2026-0001',
             'qualification' => 'BSc Education',
         ]);
+    });
+
+    it('numbers teachers sequentially without consuming the student sequence', function () {
+        $this->travelTo('2026-03-01');
+
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+
+        foreach ([1, 2] as $i) {
+            $this->actingAs($admin, 'sanctum')
+                ->postJson('/api/teachers', [
+                    'name' => "Teacher {$i}",
+                    'email' => "teacher{$i}@example.com",
+                    'password' => 'Password123!',
+                ])
+                ->assertStatus(201)
+                ->assertJsonPath('data.employee_no', "EMP-2026-000{$i}");
+        }
+
+        // Teacher numbers have their own counter: nothing was issued to students.
+        $this->assertDatabaseCount('student_profiles', 0);
+        $this->assertDatabaseCount('teacher_profiles', 2);
     });
 
     it('lists only teachers belonging to the admin\'s school', function () {
@@ -55,7 +79,7 @@ describe('Teacher Onboarding API', function () {
             ->assertJsonPath('data.0.name', 'Mine');
     });
 
-    it('updates a teacher profile', function () {
+    it('keeps the system-generated employee number when a patch tries to change it', function () {
         $school = School::factory()->create();
         $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
         $teacher = User::factory()->create([
@@ -77,7 +101,7 @@ describe('Teacher Onboarding API', function () {
             ])
             ->assertStatus(200)
             ->assertJsonPath('data.name', 'New Teacher')
-            ->assertJsonPath('data.employee_no', 'EMP-NEW')
+            ->assertJsonPath('data.employee_no', 'EMP-OLD')
             ->assertJsonPath('data.qualification', 'MSc');
     });
 

@@ -17,14 +17,13 @@ class UpdateTeacherRequest extends FormRequest
         return in_array($this->user()->role, [UserRole::ADMIN, UserRole::SUPER_ADMIN]);
     }
 
+    /**
+     * The employee number is system-generated and immutable, so it cannot be patched.
+     */
     public function rules(): array
     {
         /** @var User|null $teacher */
         $teacher = $this->route('teacher');
-
-        // Employee numbers are unique per school; use the teacher's school, not the payload.
-        $schoolId = $teacher?->school_id;
-        $profileId = $teacher?->teacherProfile?->id;
 
         return [
             'name' => ['sometimes', 'required', 'string', 'max:255'],
@@ -33,12 +32,6 @@ class UpdateTeacherRequest extends FormRequest
                 Rule::unique('users', 'email')->ignore($teacher?->id),
             ],
             'password' => ['sometimes', 'nullable', Password::defaults()],
-            'employee_no' => [
-                'sometimes', 'required', 'string', 'max:50',
-                Rule::unique('teacher_profiles', 'employee_no')
-                    ->where('school_id', $schoolId)
-                    ->ignore($profileId),
-            ],
             'hire_date' => ['sometimes', 'nullable', 'date'],
             'qualification' => ['sometimes', 'nullable', 'string', 'max:255'],
         ];

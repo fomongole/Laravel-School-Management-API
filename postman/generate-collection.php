@@ -230,7 +230,8 @@ $collection['item'][] = folder('01 School Years', 'Read, create, update, delete 
     req('[T] Other school year is hidden', 'GET', '/api/school-years/{{fx2_year}}', ['expect' => [404]]),
     req('[H] Create throwaway year', 'POST', '/api/school-years', [
         'body' => [
-            'name' => 'QA {{$timestamp}}',
+            // Digits only: the API stores the canonical "YYYY/YYYY" label.
+            'name' => '20992100',
             'start_date' => '2099-09-01',
             'end_date' => '2100-06-30',
             'is_active' => false,
@@ -238,6 +239,7 @@ $collection['item'][] = folder('01 School Years', 'Read, create, update, delete 
         'expect' => [201],
         'save' => ['qa_year_id' => 'body.data.id'],
         'asserts' => [
+            'slash added' => "body.data.name === '2099/2100'",
             'created inactive' => 'body.data.is_active === false',
             'school 1' => 'body.data.school_id === 1',
         ],
@@ -253,12 +255,21 @@ $collection['item'][] = folder('01 School Years', 'Read, create, update, delete 
     ]),
     req('[V] End date before start date', 'POST', '/api/school-years', [
         'body' => [
-            'name' => 'QA reversed {{$timestamp}}',
+            'name' => '2101/2102',
             'start_date' => '2101-01-01',
             'end_date' => '2100-06-30',
         ],
         'expect' => [422],
         'asserts' => ['end_date error' => 'body.errors && body.errors.end_date !== undefined'],
+    ]),
+    req('[V] Year name must be two consecutive years', 'POST', '/api/school-years', [
+        'body' => [
+            'name' => 'QA {{$timestamp}}',
+            'start_date' => '2099-09-01',
+            'end_date' => '2100-06-30',
+        ],
+        'expect' => [422],
+        'asserts' => ['name error' => 'body.errors && body.errors.name !== undefined'],
     ]),
     req('[V] Missing required fields', 'POST', '/api/school-years', [
         'body' => [],
@@ -279,7 +290,7 @@ $collection['item'][] = folder('01 School Years', 'Read, create, update, delete 
     ]),
     req('[R] Teacher cannot create a year', 'POST', '/api/school-years', [
         'token' => 'teacher_token',
-        'body' => ['name' => 'QA teacher {{$timestamp}}', 'start_date' => '2099-09-01', 'end_date' => '2100-06-30'],
+        'body' => ['name' => '2099/2100', 'start_date' => '2099-09-01', 'end_date' => '2100-06-30'],
         'expect' => [403],
     ]),
     req('[R] Student cannot list years', 'GET', '/api/school-years', ['token' => 'student_token', 'expect' => [403]]),
@@ -370,7 +381,7 @@ $collection['item'][] = folder('03 Classes', 'Class 1 gets an enrollment in fold
 ]);
 
 /* --------------------------------------------------------------- 04 Teachers */
-$collection['item'][] = folder('04 Teachers', 'Create/update/delete a throwaway teacher. Seeded teachers have no profiles, so employee_no uniqueness is proven against the created teacher.', [
+$collection['item'][] = folder('04 Teachers', 'Create/update/delete a throwaway teacher. Seeded teachers have no profiles, so the system-issued employee_no is proven against the created teacher.', [
     req('[H] List teachers', 'GET', '/api/teachers', [
         'asserts' => ['at least 5' => 'body.meta.total >= 5'],
     ]),
@@ -383,7 +394,6 @@ $collection['item'][] = folder('04 Teachers', 'Create/update/delete a throwaway 
             'name' => 'QA Teacher',
             'email' => 'qa.teacher.{{$timestamp}}@example.com',
             'password' => 'Password123',
-            'employee_no' => 'EMP-{{$timestamp}}',
             'hire_date' => '2024-01-15',
             'qualification' => 'B.Ed',
         ],
@@ -392,23 +402,24 @@ $collection['item'][] = folder('04 Teachers', 'Create/update/delete a throwaway 
             'qa_teacher_id' => 'body.data.id',
             'qa_teacher_employee_no' => 'body.data.employee_no',
         ],
+        // The number is issued by the school's own sequence, e.g. EMP-2026-0007.
+        'asserts' => ['employee_no issued' => '/^EMP-\\d{4}-\\d{4}$/.test(body.data.employee_no)'],
     ]),
-    req('[V] Duplicate employee number', 'POST', '/api/teachers', [
+    req('[V] Employee number is ignored on create', 'POST', '/api/teachers', [
         'body' => [
-            'name' => 'QA Teacher Duplicate',
-            'email' => 'qa.teacher.dup.{{$timestamp}}@example.com',
+            'name' => 'QA Teacher Hand Numbered',
+            'email' => 'qa.teacher.hand.{{$timestamp}}@example.com',
             'password' => 'Password123',
-            'employee_no' => '{{qa_teacher_employee_no}}',
+            'employee_no' => 'EMP-HAND-TYPED',
         ],
-        'expect' => [422],
-        'asserts' => ['employee_no error' => 'body.errors && body.errors.employee_no !== undefined'],
+        'expect' => [201],
+        'asserts' => ['number not taken from body' => "body.data.employee_no !== 'EMP-HAND-TYPED'"],
     ]),
     req('[V] Duplicate email', 'POST', '/api/teachers', [
         'body' => [
             'name' => 'QA Teacher Duplicate Email',
             'email' => 'admin1@school.com',
             'password' => 'Password123',
-            'employee_no' => 'EMP-DUP-{{$timestamp}}',
         ],
         'expect' => [422],
         'asserts' => ['email error' => 'body.errors && body.errors.email !== undefined'],
@@ -435,21 +446,40 @@ $collection['item'][] = folder('05 Students', 'The list already returns the 20 s
             'name' => 'QA Student',
             'email' => 'qa.student.{{$timestamp}}@example.com',
             'password' => 'Password123',
-            'admission_no' => 'ADM-{{$timestamp}}',
             'date_of_birth' => '2012-05-10',
             'guardian_name' => 'QA Guardian',
             'guardian_phone' => '0700000000',
         ],
         'expect' => [201],
-        'save' => ['qa_student_id' => 'body.data.id'],
-        'asserts' => ['profile returned' => 'body.data.admission_no !== null'],
+        'save' => [
+            'qa_student_id' => 'body.data.id',
+            'qa_student_admission_no' => 'body.data.admission_no',
+        ],
+        // The number is issued by the school's own sequence, e.g. ADM-2026-0012.
+        'asserts' => ['admission_no issued' => '/^ADM-\\d{4}-\\d{4}$/.test(body.data.admission_no)'],
+    ]),
+    req('[V] Admission number is ignored on create', 'POST', '/api/students', [
+        'body' => [
+            'name' => 'QA Student Hand Numbered',
+            'email' => 'qa.student.hand.{{$timestamp}}@example.com',
+            'password' => 'Password123',
+            'admission_no' => 'ADM-HAND-TYPED',
+            'date_of_birth' => '2012-05-10',
+            'guardian_name' => 'QA Guardian',
+            'guardian_phone' => '0700000000',
+        ],
+        'expect' => [201],
+        'asserts' => ['number not taken from body' => "body.data.admission_no !== 'ADM-HAND-TYPED'"],
+    ]),
+    req('[V] Admission number cannot be patched', 'PATCH', '/api/students/{{qa_student_id}}', [
+        'body' => ['admission_no' => 'ADM-REWRITTEN'],
+        'asserts' => ['number unchanged' => 'body.data.admission_no === pm.collectionVariables.get(\'qa_student_admission_no\')'],
     ]),
     req('[V] Duplicate email', 'POST', '/api/students', [
         'body' => [
             'name' => 'QA Student Dup',
             'email' => 'karolann.crona@example.net',
             'password' => 'Password123',
-            'admission_no' => 'ADM-DUP-{{$timestamp}}',
             'date_of_birth' => '2012-05-10',
             'guardian_name' => 'QA Guardian',
             'guardian_phone' => '0700000000',
@@ -462,7 +492,6 @@ $collection['item'][] = folder('05 Students', 'The list already returns the 20 s
             'name' => 'QA Student Future',
             'email' => 'qa.student.future.{{$timestamp}}@example.com',
             'password' => 'Password123',
-            'admission_no' => 'ADM-FUT-{{$timestamp}}',
             'date_of_birth' => '2099-01-01',
             'guardian_name' => 'QA Guardian',
             'guardian_phone' => '0700000000',

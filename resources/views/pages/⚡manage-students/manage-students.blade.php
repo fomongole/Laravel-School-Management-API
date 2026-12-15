@@ -12,6 +12,24 @@
         @endif
 
         <form wire:submit="save" novalidate class="space-y-4">
+            @unless($editingStudentId)
+                @if(auth()->user()->role === \App\Enums\UserRole::SUPER_ADMIN)
+                    <div>
+                        <label for="student-school" class="block text-sm font-medium text-gray-700 soma-required">School</label>
+                        <livewire:searchable-select
+                            wire:model="school_id"
+                            :options="$schools"
+                            :required="true"
+                            input-id="student-school"
+                            placeholder="Search schools..."
+                            :invalid="$errors->has('school_id')"
+                            :key="'student-school-select-'.$errors->has('school_id')"
+                        />
+                        <x-field-error field="school_id" id="student-school-error" />
+                    </div>
+                @endif
+            @endunless
+
             <!-- Inputs omitted for brevity, they are exactly the same as before -->
             <div>
                 <label for="student-name" class="block text-sm font-medium text-gray-700 soma-required">Full Name</label>
@@ -32,9 +50,14 @@
             </div>
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label for="student-admission-no" class="block text-sm font-medium text-gray-700 soma-required">Admission No</label>
-                    <input id="student-admission-no" type="text" wire:model="admission_no" aria-required="true" @if ($errors->has('admission_no')) aria-invalid="true" aria-describedby="student-admission-no-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
-                    <x-field-error field="admission_no" id="student-admission-no-error" />
+                    <span class="block text-sm font-medium text-gray-700">Admission No</span>
+                    @if($editingStudentId)
+                        <p class="mt-1 block w-full text-sm font-medium text-gray-900">{{ $editingAdmissionNo ?? 'Not issued' }}</p>
+                        <p class="mt-1 text-xs text-gray-500">Issued by the system and cannot be changed.</p>
+                    @else
+                        <p class="mt-1 block w-full text-sm text-gray-500">Generated automatically on save.</p>
+                        <p class="mt-1 text-xs text-gray-500">Each school has its own sequence, e.g. ADM-{{ now()->year }}-0001.</p>
+                    @endif
                 </div>
                 <div>
                     <label for="student-date-of-birth" class="block text-sm font-medium text-gray-700 soma-required">Date of Birth</label>

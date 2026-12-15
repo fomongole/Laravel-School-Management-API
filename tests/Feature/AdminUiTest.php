@@ -108,8 +108,8 @@ describe('Admin UI pages', function () {
             ->assertHasErrors($fields);
     })->with([
         'school years' => ['pages::⚡manage-school-years', 'save', ['name' => 'required', 'start_date' => 'required', 'end_date' => 'required']],
-        'students' => ['pages::⚡manage-students', 'save', ['name' => 'required', 'email' => 'required', 'password' => 'required', 'admission_no' => 'required']],
-        'teachers' => ['pages::⚡manage-teachers', 'save', ['name' => 'required', 'email' => 'required', 'password' => 'required', 'employee_no' => 'required']],
+        'students' => ['pages::⚡manage-students', 'save', ['name' => 'required', 'email' => 'required', 'password' => 'required']],
+        'teachers' => ['pages::⚡manage-teachers', 'save', ['name' => 'required', 'email' => 'required', 'password' => 'required']],
         'parents' => ['pages::⚡manage-parents', 'save', ['name' => 'required', 'email' => 'required', 'password' => 'required']],
         'classes' => ['pages::⚡manage-classes', 'save', ['school_year_id' => 'required', 'name' => 'required']],
         'subjects' => ['pages::⚡manage-subjects', 'save', ['name' => 'required']],
@@ -240,5 +240,206 @@ describe('Admin UI pages', function () {
         foreach (['/school-years', '/subjects', '/students', '/teachers', '/parents', '/classes', '/enrollments', '/assessments', '/invoices'] as $path) {
             $this->actingAs($this->admin)->get($path)->assertOk();
         }
+    });
+});
+
+describe('Super admin creation forms', function () {
+    beforeEach(function () {
+        $this->withoutVite();
+
+        $this->school = School::factory()->create(['name' => 'Sunrise Academy']);
+        $this->superAdmin = User::factory()->create([
+            'school_id' => null,
+            'role' => UserRole::SUPER_ADMIN,
+        ]);
+    });
+
+    it('creates a school year in the school picked on the page', function () {
+        $this->actingAs($this->superAdmin);
+
+        Livewire::test('pages::⚡manage-school-years')
+            ->set('school_id', (string) $this->school->id)
+            ->set('name', '2025/2026')
+            ->set('start_date', '2025-09-01')
+            ->set('end_date', '2026-06-30')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('school_years', [
+            'school_id' => $this->school->id,
+            'name' => '2025/2026',
+        ]);
+    });
+
+    it('adds the slash to a school year label typed without one', function () {
+        $this->actingAs($this->superAdmin);
+
+        $component = Livewire::test('pages::⚡manage-school-years')
+            ->set('school_id', (string) $this->school->id)
+            ->set('name', '20252026');
+
+        // The component formats the label as the user types, so the slash never has to be typed.
+        expect($component->get('name'))->toBe('2025/2026');
+
+        $component->set('start_date', '2025-09-01')
+            ->set('end_date', '2026-06-30')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('school_years', ['name' => '2025/2026']);
+    });
+
+    it('asks for a school year as two consecutive years', function () {
+        $this->actingAs($this->superAdmin);
+
+        Livewire::test('pages::⚡manage-school-years')
+            ->assertSee('----/----')
+            ->set('school_id', (string) $this->school->id)
+            ->set('name', 'Academic Year')
+            ->set('start_date', '2025-09-01')
+            ->set('end_date', '2026-06-30')
+            ->call('save')
+            ->assertHasErrors(['name' => 'regex'])
+            ->assertSee('Write the school year as two consecutive years, e.g. 2025/2026.');
+    });
+
+    it('creates a student in the school picked on the page', function () {
+        $this->travelTo('2026-03-01');
+
+        $this->actingAs($this->superAdmin);
+
+        Livewire::test('pages::⚡manage-students')
+            ->set('school_id', (string) $this->school->id)
+            ->set('name', 'Jane Student')
+            ->set('email', 'jane@example.com')
+            ->set('password', 'Password123!')
+            ->set('date_of_birth', '2010-05-15')
+            ->set('guardian_name', 'Guardian')
+            ->set('guardian_phone', '+1234567890')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $student = User::where('email', 'jane@example.com')->sole();
+
+        expect($student->school_id)->toBe($this->school->id);
+        $this->assertDatabaseHas('student_profiles', [
+            'user_id' => $student->id,
+            'school_id' => $this->school->id,
+            'admission_no' => 'ADM-2026-0001',
+        ]);
+    });
+
+    it('creates a teacher in the school picked on the page', function () {
+        $this->travelTo('2026-03-01');
+
+        $this->actingAs($this->superAdmin);
+
+        Livewire::test('pages::⚡manage-teachers')
+            ->set('school_id', (string) $this->school->id)
+            ->set('name', 'John Teacher')
+            ->set('email', 'john.teacher@example.com')
+            ->set('password', 'Password123!')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $teacher = User::where('email', 'john.teacher@example.com')->sole();
+
+        expect($teacher->school_id)->toBe($this->school->id);
+        $this->assertDatabaseHas('teacher_profiles', [
+            'user_id' => $teacher->id,
+            'school_id' => $this->school->id,
+            'employee_no' => 'EMP-2026-0001',
+        ]);
+    });
+
+    it('creates a subject in the school picked on the page', function () {
+        $this->actingAs($this->superAdmin);
+
+        Livewire::test('pages::⚡manage-subjects')
+            ->set('school_id', (string) $this->school->id)
+            ->set('name', 'Biology')
+            ->set('code', 'BIO')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('subjects', [
+            'school_id' => $this->school->id,
+            'name' => 'Biology',
+        ]);
+    });
+
+    it('creates a class in the school picked on the page', function () {
+        $this->actingAs($this->superAdmin);
+        $year = SchoolYear::factory()->create(['school_id' => $this->school->id]);
+
+        Livewire::test('pages::⚡manage-classes')
+            ->set('school_id', (string) $this->school->id)
+            ->set('school_year_id', (string) $year->id)
+            ->set('name', 'Form 1A')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('school_classes', [
+            'school_id' => $this->school->id,
+            'school_year_id' => $year->id,
+            'name' => 'Form 1A',
+        ]);
+    });
+
+    it('creates a parent in the school picked on the page', function () {
+        $this->actingAs($this->superAdmin);
+
+        Livewire::test('pages::⚡manage-parents')
+            ->set('school_id', (string) $this->school->id)
+            ->set('name', 'Mary Parent')
+            ->set('email', 'mary.parent@example.com')
+            ->set('password', 'Password123!')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $parent = User::where('email', 'mary.parent@example.com')->sole();
+
+        expect($parent->school_id)->toBe($this->school->id);
+        $this->assertDatabaseHas('parent_profiles', [
+            'user_id' => $parent->id,
+            'school_id' => $this->school->id,
+        ]);
+    });
+
+    it('requires a school before a super admin can create a student', function () {
+        $this->actingAs($this->superAdmin);
+
+        Livewire::test('pages::⚡manage-students')
+            ->set('name', 'Jane Student')
+            ->set('email', 'jane@example.com')
+            ->set('password', 'Password123!')
+            ->set('date_of_birth', '2010-05-15')
+            ->set('guardian_name', 'Guardian')
+            ->set('guardian_phone', '+1234567890')
+            ->call('save')
+            ->assertHasErrors(['school_id' => 'required'])
+            ->assertSee('Please complete the school field.');
+
+        $this->assertDatabaseMissing('users', ['email' => 'jane@example.com']);
+    });
+
+    it('files a tenant admin\'s new student under their own school', function () {
+        $admin = User::factory()->create([
+            'school_id' => $this->school->id,
+            'role' => UserRole::ADMIN,
+        ]);
+        $this->actingAs($admin);
+
+        Livewire::test('pages::⚡manage-students')
+            ->set('name', 'Tenant Student')
+            ->set('email', 'tenant@example.com')
+            ->set('password', 'Password123!')
+            ->set('date_of_birth', '2010-05-15')
+            ->set('guardian_name', 'Guardian')
+            ->set('guardian_phone', '+1234567890')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        expect(User::where('email', 'tenant@example.com')->sole()->school_id)->toBe($this->school->id);
     });
 });

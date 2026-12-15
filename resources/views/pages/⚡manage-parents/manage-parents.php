@@ -2,6 +2,7 @@
 
 use App\Enums\UserRole;
 use App\Livewire\Concerns\HasFormValidationMessages;
+use App\Livewire\Concerns\HasSchoolSelector;
 use App\Models\User;
 use App\Services\ParentService;
 use Illuminate\Validation\Rule;
@@ -13,6 +14,7 @@ use Livewire\WithPagination;
 new #[Layout('layouts.admin')] class extends Component
 {
     use HasFormValidationMessages;
+    use HasSchoolSelector;
     use WithPagination;
 
     public $name = '';
@@ -33,11 +35,20 @@ new #[Layout('layouts.admin')] class extends Component
 
     public $confirmingDeletionId = null;
 
+    /**
+     * Linked students belong to a school, so picking a new school clears the stale links.
+     */
+    public function updatedSchoolId(): void
+    {
+        $this->student_ids = [];
+        $this->resetValidation(['school_id', 'student_ids', 'student_ids.*']);
+    }
+
     protected function rules()
     {
-        $schoolId = auth()->user()->role === UserRole::SUPER_ADMIN
-            ? User::find($this->editingParentId)?->school_id
-            : auth()->user()->school_id;
+        $schoolId = $this->schoolIdForValidation(
+            $this->editingParentId ? User::find($this->editingParentId)?->school_id : null
+        );
 
         return [
             'name' => 'required|string|max:255',
@@ -54,12 +65,13 @@ new #[Layout('layouts.admin')] class extends Component
                 'distinct',
                 Rule::exists('users', 'id')->where('school_id', $schoolId),
             ],
-        ];
+        ] + $this->schoolRules((bool) $this->editingParentId);
     }
 
     protected function validationAttributes(): array
     {
         return [
+            'school_id' => 'school',
             'name' => 'full name',
             'email' => 'email address',
             'password' => 'password',
@@ -97,6 +109,8 @@ new #[Layout('layouts.admin')] class extends Component
         // The service enforces tenant access, so public Livewire calls stay scoped.
         $parent = $service->find(User::findOrFail($id), auth()->user());
         $this->editingParentId = $parent->id;
+        // Keep the linked-student picker scoped to the parent's school for super-admins.
+        $this->school_id = $parent->school_id;
         $this->name = $parent->name;
         $this->email = $parent->email;
         $this->phone = $parent->parentProfile?->phone;
@@ -133,14 +147,19 @@ new #[Layout('layouts.admin')] class extends Component
 
     public function render(ParentService $service)
     {
+        // Linked students must come from the same school as the parent being created/edited.
         $studentQuery = User::where('role', UserRole::STUDENT);
-        if (auth()->user()->role !== UserRole::SUPER_ADMIN) {
+
+        if ($this->isSuperAdmin()) {
+            $studentQuery->when($this->school_id !== '', fn ($query) => $query->where('school_id', $this->school_id));
+        } else {
             $studentQuery->where('school_id', auth()->user()->school_id);
         }
 
         return $this->view([
             'parents' => $service->getForUser(auth()->user()),
             'students' => $studentQuery->orderBy('name')->get(),
+            'schools' => $this->availableSchools(),
         ]);
     }
 };

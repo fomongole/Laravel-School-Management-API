@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\SequenceType;
 use App\Enums\UserRole;
 use App\Models\User;
 use App\Services\Concerns\EnsuresTenantAccess;
@@ -14,6 +15,8 @@ use Illuminate\Support\Facades\DB;
 class StudentService
 {
     use EnsuresTenantAccess;
+
+    public function __construct(private NumberGenerator $numbers) {}
 
     public function create(array $data, User $authUser): User
     {
@@ -32,10 +35,11 @@ class StudentService
             ]);
 
             // 2. Create the Student Profile (domain data) in the same transaction so we never
-            // end up with a user without its profile.
+            // end up with a user without its profile. The admission number is issued by the
+            // school's own sequence, never taken from the request.
             $user->studentProfile()->create([
                 'school_id' => $schoolId,
-                'admission_no' => $data['admission_no'],
+                'admission_no' => $this->numbers->next((int) $schoolId, SequenceType::ADMISSION_NO),
                 'date_of_birth' => $data['date_of_birth'],
                 'guardian_name' => $data['guardian_name'],
                 'guardian_phone' => $data['guardian_phone'],
@@ -105,7 +109,8 @@ class StudentService
 
             $profileData = [];
 
-            foreach (['admission_no', 'date_of_birth', 'guardian_name', 'guardian_phone'] as $field) {
+            // The admission number is issued by the system and stays fixed for the student.
+            foreach (['date_of_birth', 'guardian_name', 'guardian_phone'] as $field) {
                 if (array_key_exists($field, $data)) {
                     $profileData[$field] = $data[$field];
                 }

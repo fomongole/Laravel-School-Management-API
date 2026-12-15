@@ -16,13 +16,12 @@ class StoreTeacherRequest extends FormRequest
         return in_array($this->user()->role, [UserRole::ADMIN, UserRole::SUPER_ADMIN]);
     }
 
+    /**
+     * The employee number is issued by the school's own sequence when the teacher is
+     * created, so it is deliberately not accepted from the request.
+     */
     public function rules(): array
     {
-        // Employee numbers are unique per school, so the uniqueness rule must be scoped.
-        $schoolId = $this->user()->role === UserRole::SUPER_ADMIN
-            ? $this->input('school_id')
-            : $this->user()->school_id;
-
         return [
             'school_id' => [
                 Rule::requiredIf($this->user()->role === UserRole::SUPER_ADMIN),
@@ -32,10 +31,6 @@ class StoreTeacherRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users'],
             'password' => ['required', Password::defaults()],
-            'employee_no' => [
-                'required', 'string', 'max:50',
-                Rule::unique('teacher_profiles', 'employee_no')->where('school_id', $schoolId),
-            ],
             'hire_date' => ['nullable', 'date'],
             'qualification' => ['nullable', 'string', 'max:255'],
         ];

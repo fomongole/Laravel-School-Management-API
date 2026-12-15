@@ -16,13 +16,12 @@ class StoreStudentRequest extends FormRequest
         return in_array($this->user()->role, [UserRole::ADMIN, UserRole::SUPER_ADMIN]);
     }
 
+    /**
+     * The admission number is issued by the school's own sequence when the student is
+     * created, so it is deliberately not accepted from the request.
+     */
     public function rules(): array
     {
-        // Admission numbers are unique per school, so the uniqueness rule must be scoped.
-        $schoolId = $this->user()->role === UserRole::SUPER_ADMIN
-            ? $this->input('school_id')
-            : $this->user()->school_id;
-
         return [
             'school_id' => [
                 Rule::requiredIf($this->user()->role === UserRole::SUPER_ADMIN),
@@ -34,10 +33,6 @@ class StoreStudentRequest extends FormRequest
             'password' => ['required', Password::defaults()],
 
             // Student Profile Data
-            'admission_no' => [
-                'required', 'string', 'max:50',
-                Rule::unique('student_profiles', 'admission_no')->where('school_id', $schoolId),
-            ],
             'date_of_birth' => ['required', 'date', 'before:today'],
             'guardian_name' => ['required', 'string', 'max:255'],
             'guardian_phone' => ['required', 'string', 'max:20'],

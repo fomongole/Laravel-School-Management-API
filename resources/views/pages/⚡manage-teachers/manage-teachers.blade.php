@@ -12,6 +12,24 @@
         @endif
 
         <form wire:submit="save" novalidate class="space-y-4">
+            @unless($editingTeacherId)
+                @if(auth()->user()->role === \App\Enums\UserRole::SUPER_ADMIN)
+                    <div>
+                        <label for="teacher-school" class="block text-sm font-medium text-gray-700 soma-required">School</label>
+                        <livewire:searchable-select
+                            wire:model="school_id"
+                            :options="$schools"
+                            :required="true"
+                            input-id="teacher-school"
+                            placeholder="Search schools..."
+                            :invalid="$errors->has('school_id')"
+                            :key="'teacher-school-select-'.$errors->has('school_id')"
+                        />
+                        <x-field-error field="school_id" id="teacher-school-error" />
+                    </div>
+                @endif
+            @endunless
+
             <div>
                 <label for="teacher-name" class="block text-sm font-medium text-gray-700 soma-required">Full Name</label>
                 <input id="teacher-name" type="text" wire:model="name" aria-required="true" @if ($errors->has('name')) aria-invalid="true" aria-describedby="teacher-name-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
@@ -31,9 +49,14 @@
             </div>
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label for="teacher-employee-no" class="block text-sm font-medium text-gray-700 soma-required">Employee No</label>
-                    <input id="teacher-employee-no" type="text" wire:model="employee_no" aria-required="true" @if ($errors->has('employee_no')) aria-invalid="true" aria-describedby="teacher-employee-no-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
-                    <x-field-error field="employee_no" id="teacher-employee-no-error" />
+                    <span class="block text-sm font-medium text-gray-700">Employee No</span>
+                    @if($editingTeacherId)
+                        <p class="mt-1 block w-full text-sm font-medium text-gray-900">{{ $editingEmployeeNo ?? 'Not issued' }}</p>
+                        <p class="mt-1 text-xs text-gray-500">Issued by the system and cannot be changed.</p>
+                    @else
+                        <p class="mt-1 block w-full text-sm text-gray-500">Generated automatically on save.</p>
+                        <p class="mt-1 text-xs text-gray-500">Each school has its own sequence, e.g. EMP-{{ now()->year }}-0001.</p>
+                    @endif
                 </div>
                 <div>
                     <label for="teacher-hire-date" class="block text-sm font-medium text-gray-700">Hire Date</label>

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\SequenceType;
 use App\Enums\UserRole;
 use App\Models\User;
 use App\Services\Concerns\EnsuresTenantAccess;
@@ -14,6 +15,8 @@ use Illuminate\Support\Facades\DB;
 class TeacherService
 {
     use EnsuresTenantAccess;
+
+    public function __construct(private NumberGenerator $numbers) {}
 
     public function create(array $data, User $authUser): User
     {
@@ -31,10 +34,11 @@ class TeacherService
                 'role' => UserRole::TEACHER,
             ]);
 
-            // 2. Create the Teacher Profile in the same transaction.
+            // 2. Create the Teacher Profile in the same transaction. The employee number is
+            // issued by the school's own sequence, never taken from the request.
             $user->teacherProfile()->create([
                 'school_id' => $schoolId,
-                'employee_no' => $data['employee_no'],
+                'employee_no' => $this->numbers->next((int) $schoolId, SequenceType::EMPLOYEE_NO),
                 'hire_date' => $data['hire_date'] ?? null,
                 'qualification' => $data['qualification'] ?? null,
             ]);
@@ -99,7 +103,8 @@ class TeacherService
 
             $profileData = [];
 
-            foreach (['employee_no', 'hire_date', 'qualification'] as $field) {
+            // The employee number is issued by the system and stays fixed for the teacher.
+            foreach (['hire_date', 'qualification'] as $field) {
                 if (array_key_exists($field, $data)) {
                     $profileData[$field] = $data[$field];
                 }

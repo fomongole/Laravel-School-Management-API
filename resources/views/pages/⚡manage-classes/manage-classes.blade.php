@@ -18,6 +18,25 @@
 
         <form wire:submit="save" novalidate class="space-y-4">
 
+            @unless($editingClassId)
+                @if(auth()->user()->role === \App\Enums\UserRole::SUPER_ADMIN)
+                    <div>
+                        <label for="class-school" class="block text-sm font-medium text-gray-700 soma-required">School</label>
+                        <livewire:searchable-select
+                            wire:model.live="school_id"
+                            :options="$schools"
+                            :required="true"
+                            input-id="class-school"
+                            placeholder="Search schools..."
+                            :invalid="$errors->has('school_id')"
+                            :live="true"
+                            :key="'class-school-select-'.$errors->has('school_id')"
+                        />
+                        <x-field-error field="school_id" id="class-school-error" />
+                    </div>
+                @endif
+            @endunless
+
             <div>
                 <label for="class-school-year" class="block text-sm font-medium text-gray-700 soma-required">Academic Year</label>
                 <livewire:searchable-select

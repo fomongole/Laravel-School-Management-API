@@ -17,14 +17,13 @@ class UpdateStudentRequest extends FormRequest
         return in_array($this->user()->role, [UserRole::ADMIN, UserRole::SUPER_ADMIN]);
     }
 
+    /**
+     * The admission number is system-generated and immutable, so it cannot be patched.
+     */
     public function rules(): array
     {
         /** @var User|null $student */
         $student = $this->route('student');
-
-        // Uniqueness is scoped to the student's own school, not the actor's payload.
-        $schoolId = $student?->school_id;
-        $profileId = $student?->studentProfile?->id;
 
         return [
             'name' => ['sometimes', 'required', 'string', 'max:255'],
@@ -35,12 +34,6 @@ class UpdateStudentRequest extends FormRequest
             'password' => ['sometimes', 'nullable', Password::defaults()],
 
             // Student Profile Data
-            'admission_no' => [
-                'sometimes', 'required', 'string', 'max:50',
-                Rule::unique('student_profiles', 'admission_no')
-                    ->where('school_id', $schoolId)
-                    ->ignore($profileId),
-            ],
             'date_of_birth' => ['sometimes', 'required', 'date', 'before:today'],
             'guardian_name' => ['sometimes', 'required', 'string', 'max:255'],
             'guardian_phone' => ['sometimes', 'required', 'string', 'max:20'],

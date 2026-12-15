@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Concerns\HasFormValidationMessages;
+use App\Livewire\Concerns\HasSchoolSelector;
 use App\Models\Subject;
 use App\Services\SubjectService;
 use Illuminate\Validation\Rule;
@@ -12,6 +13,7 @@ use Livewire\WithPagination;
 new #[Layout('layouts.admin')] class extends Component
 {
     use HasFormValidationMessages;
+    use HasSchoolSelector;
     use WithPagination;
 
     public $name = '';
@@ -24,20 +26,25 @@ new #[Layout('layouts.admin')] class extends Component
 
     protected function rules()
     {
+        $schoolId = $this->schoolIdForValidation(
+            $this->editingSubjectId ? Subject::find($this->editingSubjectId)?->school_id : null
+        );
+
         return [
             'name' => [
                 'required', 'string', 'max:255',
                 Rule::unique('subjects', 'name')
-                    ->where('school_id', auth()->user()->school_id)
+                    ->where('school_id', $schoolId)
                     ->ignore($this->editingSubjectId),
             ],
             'code' => 'nullable|string|max:20',
-        ];
+        ] + $this->schoolRules((bool) $this->editingSubjectId);
     }
 
     protected function validationAttributes(): array
     {
         return [
+            'school_id' => 'school',
             'name' => 'subject name',
             'code' => 'subject code',
         ];
@@ -107,6 +114,9 @@ new #[Layout('layouts.admin')] class extends Component
 
     public function render(SubjectService $service)
     {
-        return $this->view(['subjects' => $service->getForUser(auth()->user())]);
+        return $this->view([
+            'subjects' => $service->getForUser(auth()->user()),
+            'schools' => $this->availableSchools(),
+        ]);
     }
 };

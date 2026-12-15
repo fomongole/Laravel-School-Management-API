@@ -1,4 +1,32 @@
 document.addEventListener('alpine:init', () => {
+    window.Alpine.data('somaAcademicYear', () => ({
+        /**
+         * Format digits into "YYYY/YYYY" as the user types, so the slash never has to be
+         * typed by hand. The caret is restored after the same number of digits, otherwise
+         * re-inserting the slash would move the cursor to the end of the field. The value
+         * is pushed back to Livewire through a real input event.
+         */
+        format(event) {
+            const input = event.target;
+            const caret = input.selectionStart ?? input.value.length;
+            const digitsBeforeCaret = input.value.slice(0, caret).replace(/\D/g, '').length;
+
+            const digits = input.value.replace(/\D/g, '').slice(0, 8);
+            const formatted = digits.length > 4
+                ? `${digits.slice(0, 4)}/${digits.slice(4)}`
+                : digits;
+
+            if (input.value === formatted) return;
+
+            input.value = formatted;
+
+            const nextCaret = Math.min(digitsBeforeCaret + (digitsBeforeCaret > 4 ? 1 : 0), formatted.length);
+            input.setSelectionRange(nextCaret, nextCaret);
+
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        },
+    }));
+
     window.Alpine.data('somaSearchableSelect', ({ options, value, multiple, placeholder, idPrefix }) => ({
         options,
         value,

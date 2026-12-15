@@ -9,6 +9,7 @@ use App\Models\SchoolYear;
 use App\Models\User;
 use App\Services\Concerns\EnsuresTenantAccess;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -30,6 +31,25 @@ class SchoolYearService
         }
 
         return $query->paginate(15);
+    }
+
+    /**
+     * Academic years offered in pickers: every year for a super-admin (narrowed to the school
+     * they are creating for, when one is selected), otherwise only their own school's years.
+     *
+     * @return Collection<int, SchoolYear>
+     */
+    public function getOptions(User $user, ?int $schoolId = null): Collection
+    {
+        $query = SchoolYear::query()->orderByDesc('start_date');
+
+        if ($user->role === UserRole::SUPER_ADMIN) {
+            $query->when($schoolId !== null, fn ($query) => $query->where('school_id', $schoolId));
+        } else {
+            $query->where('school_id', $user->school_id);
+        }
+
+        return $query->get(['id', 'name']);
     }
 
     public function create(array $data, User $user): SchoolYear

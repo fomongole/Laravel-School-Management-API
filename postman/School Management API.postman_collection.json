@@ -608,6 +608,7 @@
                                     "const body = pm.response.json();",
                                     "pm.test(\"201 response\", () => pm.response.to.have.status(201));",
                                     "if (body.data.id !== undefined) pm.collectionVariables.set('qa_year_id', String(body.data.id));",
+                                    "pm.test(\"slash added\", () => pm.expect(body.data.name === '2099/2100').to.be.true);",
                                     "pm.test(\"created inactive\", () => pm.expect(body.data.is_active === false).to.be.true);",
                                     "pm.test(\"school 1\", () => pm.expect(body.data.school_id === 1).to.be.true);"
                                 ]
@@ -648,7 +649,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"name\": \"QA {{$timestamp}}\",\n    \"start_date\": \"2099-09-01\",\n    \"end_date\": \"2100-06-30\",\n    \"is_active\": false\n}",
+                            "raw": "{\n    \"name\": \"20992100\",\n    \"start_date\": \"2099-09-01\",\n    \"end_date\": \"2100-06-30\",\n    \"is_active\": false\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -764,7 +765,65 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"name\": \"QA reversed {{$timestamp}}\",\n    \"start_date\": \"2101-01-01\",\n    \"end_date\": \"2100-06-30\"\n}",
+                            "raw": "{\n    \"name\": \"2101/2102\",\n    \"start_date\": \"2101-01-01\",\n    \"end_date\": \"2100-06-30\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "[V] Year name must be two consecutive years",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "pm.test(\"422 response\", () => pm.response.to.have.status(422));",
+                                    "pm.test(\"name error\", () => pm.expect(body.errors && body.errors.name !== undefined).to.be.true);"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{admin1_token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/school-years",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "school-years"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"QA {{$timestamp}}\",\n    \"start_date\": \"2099-09-01\",\n    \"end_date\": \"2100-06-30\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -998,7 +1057,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"name\": \"QA teacher {{$timestamp}}\",\n    \"start_date\": \"2099-09-01\",\n    \"end_date\": \"2100-06-30\"\n}",
+                            "raw": "{\n    \"name\": \"2099/2100\",\n    \"start_date\": \"2099-09-01\",\n    \"end_date\": \"2100-06-30\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -2383,7 +2442,7 @@
         },
         {
             "name": "04 Teachers",
-            "description": "Create/update/delete a throwaway teacher. Seeded teachers have no profiles, so employee_no uniqueness is proven against the created teacher.",
+            "description": "Create/update/delete a throwaway teacher. Seeded teachers have no profiles, so the system-issued employee_no is proven against the created teacher.",
             "auth": {
                 "type": "bearer",
                 "bearer": [
@@ -2542,7 +2601,8 @@
                                     "const body = pm.response.json();",
                                     "pm.test(\"201 response\", () => pm.response.to.have.status(201));",
                                     "if (body.data.id !== undefined) pm.collectionVariables.set('qa_teacher_id', String(body.data.id));",
-                                    "if (body.data.employee_no !== undefined) pm.collectionVariables.set('qa_teacher_employee_no', String(body.data.employee_no));"
+                                    "if (body.data.employee_no !== undefined) pm.collectionVariables.set('qa_teacher_employee_no', String(body.data.employee_no));",
+                                    "pm.test(\"employee_no issued\", () => pm.expect(/^EMP-\\d{4}-\\d{4}$/.test(body.data.employee_no)).to.be.true);"
                                 ]
                             }
                         }
@@ -2581,7 +2641,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"name\": \"QA Teacher\",\n    \"email\": \"qa.teacher.{{$timestamp}}@example.com\",\n    \"password\": \"Password123\",\n    \"employee_no\": \"EMP-{{$timestamp}}\",\n    \"hire_date\": \"2024-01-15\",\n    \"qualification\": \"B.Ed\"\n}",
+                            "raw": "{\n    \"name\": \"QA Teacher\",\n    \"email\": \"qa.teacher.{{$timestamp}}@example.com\",\n    \"password\": \"Password123\",\n    \"hire_date\": \"2024-01-15\",\n    \"qualification\": \"B.Ed\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -2591,7 +2651,7 @@
                     }
                 },
                 {
-                    "name": "[V] Duplicate employee number",
+                    "name": "[V] Employee number is ignored on create",
                     "event": [
                         {
                             "listen": "test",
@@ -2599,8 +2659,8 @@
                                 "type": "text/javascript",
                                 "exec": [
                                     "const body = pm.response.json();",
-                                    "pm.test(\"422 response\", () => pm.response.to.have.status(422));",
-                                    "pm.test(\"employee_no error\", () => pm.expect(body.errors && body.errors.employee_no !== undefined).to.be.true);"
+                                    "pm.test(\"201 response\", () => pm.response.to.have.status(201));",
+                                    "pm.test(\"number not taken from body\", () => pm.expect(body.data.employee_no !== 'EMP-HAND-TYPED').to.be.true);"
                                 ]
                             }
                         }
@@ -2639,7 +2699,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"name\": \"QA Teacher Duplicate\",\n    \"email\": \"qa.teacher.dup.{{$timestamp}}@example.com\",\n    \"password\": \"Password123\",\n    \"employee_no\": \"{{qa_teacher_employee_no}}\"\n}",
+                            "raw": "{\n    \"name\": \"QA Teacher Hand Numbered\",\n    \"email\": \"qa.teacher.hand.{{$timestamp}}@example.com\",\n    \"password\": \"Password123\",\n    \"employee_no\": \"EMP-HAND-TYPED\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -2697,7 +2757,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"name\": \"QA Teacher Duplicate Email\",\n    \"email\": \"admin1@school.com\",\n    \"password\": \"Password123\",\n    \"employee_no\": \"EMP-DUP-{{$timestamp}}\"\n}",
+                            "raw": "{\n    \"name\": \"QA Teacher Duplicate Email\",\n    \"email\": \"admin1@school.com\",\n    \"password\": \"Password123\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -3017,7 +3077,8 @@
                                     "const body = pm.response.json();",
                                     "pm.test(\"201 response\", () => pm.response.to.have.status(201));",
                                     "if (body.data.id !== undefined) pm.collectionVariables.set('qa_student_id', String(body.data.id));",
-                                    "pm.test(\"profile returned\", () => pm.expect(body.data.admission_no !== null).to.be.true);"
+                                    "if (body.data.admission_no !== undefined) pm.collectionVariables.set('qa_student_admission_no', String(body.data.admission_no));",
+                                    "pm.test(\"admission_no issued\", () => pm.expect(/^ADM-\\d{4}-\\d{4}$/.test(body.data.admission_no)).to.be.true);"
                                 ]
                             }
                         }
@@ -3056,7 +3117,124 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"name\": \"QA Student\",\n    \"email\": \"qa.student.{{$timestamp}}@example.com\",\n    \"password\": \"Password123\",\n    \"admission_no\": \"ADM-{{$timestamp}}\",\n    \"date_of_birth\": \"2012-05-10\",\n    \"guardian_name\": \"QA Guardian\",\n    \"guardian_phone\": \"0700000000\"\n}",
+                            "raw": "{\n    \"name\": \"QA Student\",\n    \"email\": \"qa.student.{{$timestamp}}@example.com\",\n    \"password\": \"Password123\",\n    \"date_of_birth\": \"2012-05-10\",\n    \"guardian_name\": \"QA Guardian\",\n    \"guardian_phone\": \"0700000000\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "[V] Admission number is ignored on create",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "pm.test(\"201 response\", () => pm.response.to.have.status(201));",
+                                    "pm.test(\"number not taken from body\", () => pm.expect(body.data.admission_no !== 'ADM-HAND-TYPED').to.be.true);"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{admin1_token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/students",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "students"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"QA Student Hand Numbered\",\n    \"email\": \"qa.student.hand.{{$timestamp}}@example.com\",\n    \"password\": \"Password123\",\n    \"admission_no\": \"ADM-HAND-TYPED\",\n    \"date_of_birth\": \"2012-05-10\",\n    \"guardian_name\": \"QA Guardian\",\n    \"guardian_phone\": \"0700000000\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "[V] Admission number cannot be patched",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "pm.test(\"200 response\", () => pm.response.to.have.status(200));",
+                                    "pm.test(\"number unchanged\", () => pm.expect(body.data.admission_no === pm.collectionVariables.get('qa_student_admission_no')).to.be.true);"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{admin1_token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/students/{{qa_student_id}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "students",
+                                "{{qa_student_id}}"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"admission_no\": \"ADM-REWRITTEN\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -3114,7 +3292,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"name\": \"QA Student Dup\",\n    \"email\": \"karolann.crona@example.net\",\n    \"password\": \"Password123\",\n    \"admission_no\": \"ADM-DUP-{{$timestamp}}\",\n    \"date_of_birth\": \"2012-05-10\",\n    \"guardian_name\": \"QA Guardian\",\n    \"guardian_phone\": \"0700000000\"\n}",
+                            "raw": "{\n    \"name\": \"QA Student Dup\",\n    \"email\": \"karolann.crona@example.net\",\n    \"password\": \"Password123\",\n    \"date_of_birth\": \"2012-05-10\",\n    \"guardian_name\": \"QA Guardian\",\n    \"guardian_phone\": \"0700000000\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -3172,7 +3350,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"name\": \"QA Student Future\",\n    \"email\": \"qa.student.future.{{$timestamp}}@example.com\",\n    \"password\": \"Password123\",\n    \"admission_no\": \"ADM-FUT-{{$timestamp}}\",\n    \"date_of_birth\": \"2099-01-01\",\n    \"guardian_name\": \"QA Guardian\",\n    \"guardian_phone\": \"0700000000\"\n}",
+                            "raw": "{\n    \"name\": \"QA Student Future\",\n    \"email\": \"qa.student.future.{{$timestamp}}@example.com\",\n    \"password\": \"Password123\",\n    \"date_of_birth\": \"2099-01-01\",\n    \"guardian_name\": \"QA Guardian\",\n    \"guardian_phone\": \"0700000000\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"

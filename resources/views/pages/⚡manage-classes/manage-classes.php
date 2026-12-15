@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Concerns\HasFormValidationMessages;
+use App\Livewire\Concerns\HasSchoolSelector;
 use App\Models\SchoolClass;
 use App\Services\SchoolClassService;
 use App\Services\SchoolYearService;
@@ -13,6 +14,7 @@ use Livewire\WithPagination;
 new #[Layout('layouts.admin')] class extends Component
 {
     use HasFormValidationMessages;
+    use HasSchoolSelector;
     use WithPagination;
 
     public $school_year_id = '';
@@ -22,6 +24,15 @@ new #[Layout('layouts.admin')] class extends Component
     public $editingClassId = null;
 
     public $confirmingDeletionId = null;
+
+    /**
+     * Academic years belong to a school, so picking a new school clears the stale year.
+     */
+    public function updatedSchoolId(): void
+    {
+        $this->school_year_id = '';
+        $this->resetValidation('school_year_id');
+    }
 
     protected function rules()
     {
@@ -34,12 +45,13 @@ new #[Layout('layouts.admin')] class extends Component
                     ->where('school_year_id', $this->school_year_id)
                     ->ignore($this->editingClassId),
             ],
-        ];
+        ] + $this->schoolRules((bool) $this->editingClassId);
     }
 
     protected function validationAttributes(): array
     {
         return [
+            'school_id' => 'school',
             'school_year_id' => 'academic year',
             'name' => 'class name',
         ];
@@ -73,6 +85,8 @@ new #[Layout('layouts.admin')] class extends Component
         // The service enforces tenant access, so public Livewire calls stay scoped.
         $class = $service->find(SchoolClass::findOrFail($id), auth()->user());
         $this->editingClassId = $class->id;
+        // Keep the year picker scoped to the class's school for super-admins.
+        $this->school_id = $class->school_id;
         $this->school_year_id = $class->school_year_id;
         $this->name = $class->name;
     }
@@ -112,7 +126,11 @@ new #[Layout('layouts.admin')] class extends Component
     {
         return $this->view([
             'classes' => $classService->getForUser(auth()->user()),
-            'schoolYears' => $yearService->getForUser(auth()->user()),
+            'schools' => $this->availableSchools(),
+            'schoolYears' => $yearService->getOptions(
+                auth()->user(),
+                $this->school_id !== '' ? (int) $this->school_id : null,
+            ),
         ]);
     }
 };
