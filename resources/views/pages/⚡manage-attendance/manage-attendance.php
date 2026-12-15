@@ -134,7 +134,7 @@ new #[Layout('layouts.admin')] class extends Component
     public function render(SchoolClassService $classService)
     {
         return $this->view([
-            'classes' => $classService->getForUser(auth()->user()),
+            'classes' => $classService->getOptions(auth()->user()),
         ]);
     }
 };

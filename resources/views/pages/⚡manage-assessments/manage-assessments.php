@@ -241,8 +241,8 @@ new #[Layout('layouts.admin')] class extends Component
     {
         return $this->view([
             'assessments' => $assessmentService->getForUser(auth()->user()),
-            'classes' => $classService->getForUser(auth()->user()),
-            'subjects' => $subjectService->getForUser(auth()->user()),
+            'classes' => $classService->getOptions(auth()->user()),
+            'subjects' => $subjectService->getOptions(auth()->user()),
         ]);
     }
 };

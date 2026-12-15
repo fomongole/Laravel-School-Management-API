@@ -75,7 +75,7 @@
                     placeholder="Search and select students..."
                     :multiple="true"
                     :invalid="$errors->has('student_ids') || count($errors->get('student_ids.*')) > 0"
-                    :key="'parent-linked-students-select-'.($errors->has('student_ids') || count($errors->get('student_ids.*')) > 0)"
+                    :key="'parent-linked-students-select-'.$school_id.'-'.$editingParentId.'-'.($errors->has('student_ids') || count($errors->get('student_ids.*')) > 0)"
                 />
                 <p class="mt-1 text-xs text-gray-500">Search and select one or more students.</p>
                 <x-field-error field="student_ids.*" id="parent-students-error" />

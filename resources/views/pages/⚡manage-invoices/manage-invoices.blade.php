@@ -18,13 +18,14 @@
                 <div>
                     <label for="invoice-student" class="block text-sm font-medium text-gray-700 soma-required">Student</label>
                     <livewire:searchable-select
-                        wire:model="student_id"
+                        wire:model.live="student_id"
                         :options="$students"
                         :required="true"
                         option-description="studentProfile.admission_no"
                         input-id="invoice-student"
                         placeholder="Search students..."
                         :invalid="$errors->has('student_id')"
+                        :live="true"
                         :key="'invoice-student-select-'.$errors->has('student_id')"
                     />
                     <x-field-error field="student_id" id="invoice-student-error" />
@@ -37,9 +38,9 @@
                         :options="$schoolYears"
                         :required="true"
                         input-id="invoice-school-year"
-                        placeholder="Search academic years..."
+                        placeholder="{{ $schoolYears->isEmpty() ? 'Select a student first' : 'Search academic years...' }}"
                         :invalid="$errors->has('school_year_id')"
-                        :key="'invoice-school-year-select-'.$errors->has('school_year_id')"
+                        :key="'invoice-school-year-select-'.$student_id.'-'.$errors->has('school_year_id')"
                     />
                     <x-field-error field="school_year_id" id="invoice-school-year-error" />
                 </div>

@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use Illuminate\Contracts\View\View;
+use Illuminate\Pagination\AbstractPaginator;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Modelable;
 use Livewire\Component;
@@ -48,6 +49,13 @@ class SearchableSelect extends Component
         bool $live = false,
         bool $invalid = false,
     ): void {
+        // List screens hand us paginators, whose JSON form is the pagination envelope
+        // (current_page, data, links, ...) rather than the rows. Unwrap the page so the
+        // picker is filled with the records, not an empty list.
+        if ($options instanceof AbstractPaginator) {
+            $options = $options->getCollection();
+        }
+
         $this->options = collect($options)
             ->map(function ($option) use ($optionLabel, $optionValue, $optionDescription) {
                 return [

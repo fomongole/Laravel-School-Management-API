@@ -66,15 +66,16 @@ new #[Layout('layouts.admin')] class extends Component
     }
 
     /**
-     * The client adds the slash as the user types; normalizing again on the server keeps
-     * pasted values such as "20252026" canonical before validation runs. Values without any
-     * digits are left alone so the "two years" message is the one the user sees.
+     * The input keeps a "YYYY/YYYY" template while typing ("2025/----"), so only a complete
+     * label is canonicalized here. A complete 8-digit value (typed or pasted without the
+     * slash) becomes "YYYY/YYYY"; an unfinished one is left exactly as typed.
      */
     public function updatedName(): void
     {
         $name = (string) $this->name;
+        $digits = preg_replace('/\D/', '', $name) ?? '';
 
-        if (preg_match('/\d/', $name) === 1) {
+        if (strlen($digits) === 8) {
             $this->name = SchoolYear::normalizeName($name);
         }
 

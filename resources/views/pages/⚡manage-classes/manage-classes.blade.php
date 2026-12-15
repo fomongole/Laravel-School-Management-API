@@ -44,9 +44,9 @@
                     :options="$schoolYears"
                     :required="true"
                     input-id="class-school-year"
-                    placeholder="Search academic years..."
+                    placeholder="{{ $schoolYears->isEmpty() ? 'Select a school first' : 'Search academic years...' }}"
                     :invalid="$errors->has('school_year_id')"
-                    :key="'class-school-year-select-'.$errors->has('school_year_id')"
+                    :key="'class-school-year-select-'.$school_id.'-'.$errors->has('school_year_id')"
                 />
                 <x-field-error field="school_year_id" id="class-school-year-error" />
             </div>

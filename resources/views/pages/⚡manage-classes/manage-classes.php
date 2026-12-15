@@ -124,13 +124,19 @@ new #[Layout('layouts.admin')] class extends Component
 
     public function render(SchoolClassService $classService, SchoolYearService $yearService)
     {
+        // A school's years are only meaningful once the school is known: super-admins pick
+        // one first, everyone else already belongs to one.
+        $schoolYears = $this->isSuperAdmin() && $this->school_id === ''
+            ? collect()
+            : $yearService->getOptions(
+                auth()->user(),
+                $this->school_id !== '' ? (int) $this->school_id : null,
+            );
+
         return $this->view([
             'classes' => $classService->getForUser(auth()->user()),
             'schools' => $this->availableSchools(),
-            'schoolYears' => $yearService->getOptions(
-                auth()->user(),
-                $this->school_id !== '' ? (int) $this->school_id : null,
-            ),
+            'schoolYears' => $schoolYears,
         ]);
     }
 };

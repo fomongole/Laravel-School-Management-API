@@ -9,6 +9,7 @@ use App\Models\Subject;
 use App\Models\User;
 use App\Services\Concerns\EnsuresTenantAccess;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\ValidationException;
 
 class SubjectService
@@ -24,6 +25,25 @@ class SubjectService
         }
 
         return $query->paginate(15);
+    }
+
+    /**
+     * Subjects offered in pickers: every subject for a super-admin (narrowed to one school
+     * when one is selected), otherwise only their own school's subjects.
+     *
+     * @return Collection<int, Subject>
+     */
+    public function getOptions(User $user, ?int $schoolId = null): Collection
+    {
+        $query = Subject::query()->orderBy('name');
+
+        if ($user->role === UserRole::SUPER_ADMIN) {
+            $query->when($schoolId !== null, fn ($query) => $query->where('school_id', $schoolId));
+        } else {
+            $query->where('school_id', $user->school_id);
+        }
+
+        return $query->get();
     }
 
     public function create(array $data, User $user): Subject

@@ -1,29 +1,40 @@
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('somaAcademicYear', () => ({
         /**
-         * Format digits into "YYYY/YYYY" as the user types, so the slash never has to be
-         * typed by hand. The caret is restored after the same number of digits, otherwise
-         * re-inserting the slash would move the cursor to the end of the field. The value
-         * is pushed back to Livewire through a real input event.
+         * Keep the "YYYY/YYYY" template visible while typing: each digit fills the next
+         * dash and the rest stay in place ("2---/----", "2025/----", "2025/2026"). The
+         * caret always follows the last digit so typing and backspace stay predictable,
+         * and the value is pushed back to Livewire through a real input event.
          */
         format(event) {
             const input = event.target;
-            const caret = input.selectionStart ?? input.value.length;
-            const digitsBeforeCaret = input.value.slice(0, caret).replace(/\D/g, '').length;
-
             const digits = input.value.replace(/\D/g, '').slice(0, 8);
-            const formatted = digits.length > 4
-                ? `${digits.slice(0, 4)}/${digits.slice(4)}`
-                : digits;
+            const display = this.mask(digits);
 
-            if (input.value === formatted) return;
+            if (input.value !== display) {
+                input.value = display;
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            }
 
-            input.value = formatted;
+            const caret = Math.min(digits.length + (digits.length > 4 ? 1 : 0), display.length);
+            input.setSelectionRange(caret, caret);
+        },
 
-            const nextCaret = Math.min(digitsBeforeCaret + (digitsBeforeCaret > 4 ? 1 : 0), formatted.length);
-            input.setSelectionRange(nextCaret, nextCaret);
+        mask(digits) {
+            if (! digits) return '';
 
-            input.dispatchEvent(new Event('input', { bubbles: true }));
+            let result = '';
+            let index = 0;
+
+            for (const character of '----/----') {
+                if (character === '/') {
+                    result += '/';
+                } else {
+                    result += index < digits.length ? digits[index++] : '-';
+                }
+            }
+
+            return result;
         },
     }));
 

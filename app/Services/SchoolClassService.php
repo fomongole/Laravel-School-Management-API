@@ -10,6 +10,7 @@ use App\Models\SchoolYear;
 use App\Models\User;
 use App\Services\Concerns\EnsuresTenantAccess;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\ValidationException;
 
 class SchoolClassService
@@ -26,6 +27,25 @@ class SchoolClassService
         }
 
         return $query->paginate(15);
+    }
+
+    /**
+     * Classes offered in pickers: every class for a super-admin (narrowed to one school when
+     * one is selected), otherwise only their own school's classes.
+     *
+     * @return Collection<int, SchoolClass>
+     */
+    public function getOptions(User $user, ?int $schoolId = null): Collection
+    {
+        $query = SchoolClass::with('schoolYear')->orderBy('name');
+
+        if ($user->role === UserRole::SUPER_ADMIN) {
+            $query->when($schoolId !== null, fn ($query) => $query->where('school_id', $schoolId));
+        } else {
+            $query->where('school_id', $user->school_id);
+        }
+
+        return $query->get();
     }
 
     public function create(array $data, User $user): SchoolClass

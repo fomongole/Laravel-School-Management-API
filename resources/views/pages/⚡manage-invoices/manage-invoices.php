@@ -81,6 +81,15 @@ new #[Layout('layouts.admin')] class extends Component
         }
     }
 
+    /**
+     * A school year belongs to the student's school, so a different student clears it.
+     */
+    public function updatedStudentId(): void
+    {
+        $this->school_year_id = '';
+        $this->resetValidation('school_year_id');
+    }
+
     public function startPayment($invoiceId)
     {
         // Scope the lookup to the tenant: public Livewire methods can be invoked from the client.
@@ -138,15 +147,25 @@ new #[Layout('layouts.admin')] class extends Component
 
     public function render(FinanceService $financeService, SchoolYearService $yearService)
     {
+        $isSuperAdmin = auth()->user()->role === UserRole::SUPER_ADMIN;
+
         $studentQuery = User::where('role', UserRole::STUDENT);
-        if (auth()->user()->role !== UserRole::SUPER_ADMIN) {
+        if (! $isSuperAdmin) {
             $studentQuery->where('school_id', auth()->user()->school_id);
         }
 
+        $students = $studentQuery->orderBy('name')->get();
+
+        // Years follow the invoiced student's school; a super-admin has no school of their
+        // own, so they pick the student first.
+        $schoolId = $isSuperAdmin
+            ? $students->firstWhere('id', (int) $this->student_id)?->school_id
+            : auth()->user()->school_id;
+
         return $this->view([
             'invoices' => $financeService->getForUser(auth()->user()),
-            'students' => $studentQuery->orderBy('name')->get(),
-            'schoolYears' => $yearService->getForUser(auth()->user()),
+            'students' => $students,
+            'schoolYears' => $schoolId !== null ? $yearService->getOptions(auth()->user(), (int) $schoolId) : collect(),
         ]);
     }
 };

@@ -2,6 +2,7 @@
 
 use App\Enums\InvoiceStatus;
 use App\Enums\UserRole;
+use App\Livewire\SearchableSelect;
 use App\Models\Assessment;
 use App\Models\Enrollment;
 use App\Models\Invoice;
@@ -10,6 +11,7 @@ use App\Models\SchoolClass;
 use App\Models\SchoolYear;
 use App\Models\Subject;
 use App\Models\User;
+use App\Services\SchoolClassService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 
@@ -303,6 +305,20 @@ describe('Super admin creation forms', function () {
             ->assertSee('Write the school year as two consecutive years, e.g. 2025/2026.');
     });
 
+    it('keeps the year template visible until both years are typed', function () {
+        $this->actingAs($this->superAdmin);
+
+        // The input shows "2025/----" while typing; it must not be rewritten or accepted.
+        Livewire::test('pages::⚡manage-school-years')
+            ->set('school_id', (string) $this->school->id)
+            ->set('name', '2025/----')
+            ->set('start_date', '2025-09-01')
+            ->set('end_date', '2026-06-30')
+            ->call('save')
+            ->assertSet('name', '2025/----')
+            ->assertHasErrors(['name' => 'regex']);
+    });
+
     it('creates a student in the school picked on the page', function () {
         $this->travelTo('2026-03-01');
 
@@ -441,5 +457,156 @@ describe('Super admin creation forms', function () {
             ->assertHasNoErrors();
 
         expect(User::where('email', 'tenant@example.com')->sole()->school_id)->toBe($this->school->id);
+    });
+});
+
+describe('Picker options', function () {
+    beforeEach(function () {
+        $this->withoutVite();
+
+        $this->superAdmin = User::factory()->create([
+            'school_id' => null,
+            'role' => UserRole::SUPER_ADMIN,
+        ]);
+
+        $this->firstSchool = School::factory()->create();
+        $this->secondSchool = School::factory()->create();
+
+        $this->firstYear = SchoolYear::factory()->create([
+            'school_id' => $this->firstSchool->id,
+            'name' => 'First School Year',
+        ]);
+        $this->secondYear = SchoolYear::factory()->create([
+            'school_id' => $this->secondSchool->id,
+            'name' => 'Second School Year',
+        ]);
+    });
+
+    it('fills a searchable select from a paginated list', function () {
+        SchoolClass::factory()->create([
+            'school_id' => $this->firstSchool->id,
+            'school_year_id' => $this->firstYear->id,
+            'name' => 'Paginated Class',
+        ]);
+
+        $admin = User::factory()->create([
+            'school_id' => $this->firstSchool->id,
+            'role' => UserRole::ADMIN,
+        ]);
+
+        $component = Livewire::test(SearchableSelect::class, [
+            'options' => app(SchoolClassService::class)->getForUser($admin),
+            'inputId' => 'paginated-classes',
+        ]);
+
+        expect($component->get('options'))->toHaveCount(1);
+    });
+
+    it('offers only the picked school\'s years when creating a class', function () {
+        $this->actingAs($this->superAdmin);
+
+        $component = Livewire::test('pages::⚡manage-classes')
+            ->set('school_id', (string) $this->firstSchool->id);
+
+        $component->assertSee('First School Year')
+            ->assertDontSee('Second School Year');
+
+        $component->set('school_id', (string) $this->secondSchool->id)
+            ->assertSee('Second School Year')
+            ->assertDontSee('First School Year');
+    });
+
+    it('limits linked students to the picked school when creating a parent', function () {
+        User::factory()->create([
+            'school_id' => $this->firstSchool->id,
+            'role' => UserRole::STUDENT,
+            'name' => 'First School Student',
+        ]);
+        User::factory()->create([
+            'school_id' => $this->secondSchool->id,
+            'role' => UserRole::STUDENT,
+            'name' => 'Second School Student',
+        ]);
+
+        $this->actingAs($this->superAdmin);
+
+        Livewire::test('pages::⚡manage-parents')
+            ->set('school_id', (string) $this->firstSchool->id)
+            ->assertSee('First School Student')
+            ->assertDontSee('Second School Student');
+    });
+
+    it('scopes enrollment years and classes to the selected student\'s school', function () {
+        $firstStudent = User::factory()->create([
+            'school_id' => $this->firstSchool->id,
+            'role' => UserRole::STUDENT,
+        ]);
+        $secondStudent = User::factory()->create([
+            'school_id' => $this->secondSchool->id,
+            'role' => UserRole::STUDENT,
+        ]);
+
+        SchoolClass::factory()->create([
+            'school_id' => $this->firstSchool->id,
+            'school_year_id' => $this->firstYear->id,
+            'name' => 'First School Class',
+        ]);
+        SchoolClass::factory()->create([
+            'school_id' => $this->secondSchool->id,
+            'school_year_id' => $this->secondYear->id,
+            'name' => 'Second School Class',
+        ]);
+
+        $this->actingAs($this->superAdmin);
+
+        $component = Livewire::test('pages::⚡manage-enrollments')
+            ->set('student_id', (string) $firstStudent->id)
+            ->assertSee('First School Class')
+            ->assertDontSee('Second School Class')
+            ->set('school_year_id', (string) $this->firstYear->id);
+
+        // Switching student clears the year that belonged to the previous student's school.
+        $component->set('student_id', (string) $secondStudent->id)
+            ->assertSet('school_year_id', '')
+            ->assertSee('Second School Class')
+            ->assertDontSee('First School Class');
+    });
+
+    it('scopes invoice years to the selected student\'s school', function () {
+        $student = User::factory()->create([
+            'school_id' => $this->firstSchool->id,
+            'role' => UserRole::STUDENT,
+        ]);
+
+        $this->actingAs($this->superAdmin);
+
+        Livewire::test('pages::⚡manage-invoices')
+            ->set('student_id', (string) $student->id)
+            ->assertSee('First School Year')
+            ->assertDontSee('Second School Year');
+    });
+
+    it('offers classes and subjects when recording attendance and assessments', function () {
+        $admin = User::factory()->create([
+            'school_id' => $this->firstSchool->id,
+            'role' => UserRole::ADMIN,
+        ]);
+
+        SchoolClass::factory()->create([
+            'school_id' => $this->firstSchool->id,
+            'school_year_id' => $this->firstYear->id,
+            'name' => 'Attendance Class',
+        ]);
+        Subject::factory()->create([
+            'school_id' => $this->firstSchool->id,
+            'name' => 'Assessment Subject',
+        ]);
+
+        $this->actingAs($admin);
+
+        Livewire::test('pages::⚡manage-attendance')->assertSee('Attendance Class');
+        Livewire::test('pages::⚡manage-assessments')
+            ->assertSee('Attendance Class')
+            ->assertSee('Assessment Subject');
     });
 });

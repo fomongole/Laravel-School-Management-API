@@ -63,6 +63,16 @@ new #[Layout('layouts.admin')] class extends Component
         }
     }
 
+    /**
+     * Year and class follow the student's school, so a different student clears both.
+     */
+    public function updatedStudentId(): void
+    {
+        $this->school_year_id = '';
+        $this->school_class_id = '';
+        $this->resetValidation(['school_year_id', 'school_class_id']);
+    }
+
     public function setStatus($id, string $status, EnrollmentService $service)
     {
         // The service enforces tenant access, so public Livewire calls stay scoped.
@@ -94,17 +104,27 @@ new #[Layout('layouts.admin')] class extends Component
         SchoolClassService $classService,
         SchoolYearService $yearService
     ) {
-        // Fetch only students for the admin's school
+        $isSuperAdmin = auth()->user()->role === UserRole::SUPER_ADMIN;
+
+        // Fetch only students for the admin's school (a super-admin sees them all).
         $studentQuery = User::where('role', UserRole::STUDENT);
-        if (auth()->user()->role !== UserRole::SUPER_ADMIN) {
+        if (! $isSuperAdmin) {
             $studentQuery->where('school_id', auth()->user()->school_id);
         }
 
+        $students = $studentQuery->orderBy('name')->get();
+
+        // Years and classes belong to the school of the student being enrolled. A
+        // super-admin has no school of their own, so they pick the student first.
+        $schoolId = $isSuperAdmin
+            ? $students->firstWhere('id', (int) $this->student_id)?->school_id
+            : auth()->user()->school_id;
+
         return $this->view([
             'enrollments' => $enrollmentService->getForUser(auth()->user()),
-            'students' => $studentQuery->orderBy('name')->get(),
-            'classes' => $classService->getForUser(auth()->user()),
-            'schoolYears' => $yearService->getForUser(auth()->user()),
+            'students' => $students,
+            'classes' => $schoolId !== null ? $classService->getOptions(auth()->user(), (int) $schoolId) : collect(),
+            'schoolYears' => $schoolId !== null ? $yearService->getOptions(auth()->user(), (int) $schoolId) : collect(),
         ]);
     }
 };
