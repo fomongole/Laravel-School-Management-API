@@ -119,33 +119,43 @@ class DemoDataSeeder extends Seeder
      */
     private function seedAssessments(Collection $classes, Collection $subjects, Collection $enrollments): void
     {
+        // One exam, one quiz and one test per subject so report cards can show a
+        // per-assessment-type breakdown and per-type class positions.
+        $variants = [
+            ['name' => 'Midterm', 'type' => AssessmentType::EXAM, 'max_score' => 100, 'days_ago' => 60, 'floor' => 45, 'range' => 54],
+            ['name' => 'Quiz', 'type' => AssessmentType::QUIZ, 'max_score' => 20, 'days_ago' => 35, 'floor' => 8, 'range' => 13],
+            ['name' => 'Test', 'type' => AssessmentType::TEST, 'max_score' => 50, 'days_ago' => 20, 'floor' => 20, 'range' => 31],
+        ];
+
         foreach ($classes as $class) {
             $studentIds = $enrollments
                 ->filter(fn (Enrollment $enrollment) => $enrollment->school_class_id === $class->id)
                 ->keys();
 
             foreach ($subjects->values() as $index => $subject) {
-                $assessment = Assessment::firstOrCreate(
-                    [
-                        'school_class_id' => $class->id,
-                        'subject_id' => $subject->id,
-                        'name' => 'Midterm '.$subject->name,
-                    ],
-                    [
-                        'school_id' => $class->school_id,
-                        'type' => AssessmentType::EXAM,
-                        'max_score' => 100,
-                        'date' => now()->subDays(60 - ($index * 7))->format('Y-m-d'),
-                    ],
-                );
-
-                foreach ($studentIds as $studentId) {
-                    Mark::firstOrCreate(
-                        ['assessment_id' => $assessment->id, 'student_id' => $studentId],
-                        // Derived from stable ids (class, subject, student) rather than the
-                        // assessment id, so scores survive a demo-data reset unchanged.
-                        ['score' => 45 + ((($class->id * 37) + ($subject->id * 23) + ($studentId * 7)) % 54)],
+                foreach ($variants as $variantIndex => $variant) {
+                    $assessment = Assessment::firstOrCreate(
+                        [
+                            'school_class_id' => $class->id,
+                            'subject_id' => $subject->id,
+                            'name' => $variant['name'].' '.$subject->name,
+                        ],
+                        [
+                            'school_id' => $class->school_id,
+                            'type' => $variant['type'],
+                            'max_score' => $variant['max_score'],
+                            'date' => now()->subDays($variant['days_ago'] - ($index * 4))->format('Y-m-d'),
+                        ],
                     );
+
+                    foreach ($studentIds as $studentId) {
+                        Mark::firstOrCreate(
+                            ['assessment_id' => $assessment->id, 'student_id' => $studentId],
+                            // Derived from stable ids (class, subject, student) rather than the
+                            // assessment id, so scores survive a demo-data reset unchanged.
+                            ['score' => $variant['floor'] + ((($class->id * 37) + ($subject->id * 23) + ($studentId * 7) + ($variantIndex * 19)) % $variant['range'])],
+                        );
+                    }
                 }
             }
         }

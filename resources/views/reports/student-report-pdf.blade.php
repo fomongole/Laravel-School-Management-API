@@ -107,7 +107,7 @@
         }
 
         .metrics td {
-            width: 50%;
+            width: 33.33%;
             padding: 8pt;
             border: 1pt solid #dce5de;
             text-align: center;
@@ -177,8 +177,61 @@
             text-align: right;
         }
 
+        .subjects-table th,
+        .subjects-table td {
+            padding: 4pt 5pt;
+            font-size: 8.5pt;
+        }
+
+        .subjects-table .subject {
+            width: 24%;
+            font-weight: bold;
+        }
+
+        .subjects-table .type {
+            width: 8%;
+            text-align: right;
+        }
+
+        .subjects-table .number {
+            width: 9%;
+            text-align: right;
+            font-weight: bold;
+        }
+
+        .subjects-table .grade {
+            width: 7%;
+            text-align: center;
+        }
+
+        .subjects-table .remark {
+            color: #647568;
+        }
+
+        .grade-badge {
+            display: inline-block;
+            padding: 1pt 5pt;
+            border-radius: 8pt;
+            background-color: #eff8f1;
+            color: #145a32;
+            font-weight: bold;
+        }
+
         .note {
             margin: 0 0 10pt;
+            color: #647568;
+            font-size: 8.5pt;
+        }
+
+        .scale-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10pt;
+        }
+
+        .scale-table td {
+            width: 50%;
+            padding: 2pt 10pt 2pt 0;
             color: #647568;
             font-size: 8.5pt;
         }
@@ -221,6 +274,14 @@
     @php
         $attendance = $report['attendance'];
         $excusedDays = max($attendance['total_days'] - $attendance['days_present'] - $attendance['days_late'] - $attendance['days_absent'], 0);
+
+        // Only show assessment-type columns that actually have results.
+        $typeColumns = collect($report['subjects'])
+            ->flatMap(fn (array $subject) => collect($subject['breakdown'])->pluck('label', 'type'))
+            ->unique()
+            ->all();
+
+        $scale = $report['grading_scale'];
     @endphp
 
     <table class="header-table">
@@ -266,9 +327,134 @@
             <td>
                 <div class="metric-label">Average Score</div>
                 <div class="metric-value">{{ number_format((float) $report['academics']['average_score'], 1) }}%</div>
-                <div class="metric-caption">Across {{ $report['academics']['total_assessments'] }} assessments</div>
+                <div class="metric-caption">
+                    Grade {{ $report['academics']['grade'] }} · {{ $report['academics']['remark'] }}
+                    ({{ $report['academics']['total_assessments'] }} assessments)
+                </div>
+            </td>
+            <td>
+                <div class="metric-label">Exam Position</div>
+                @if($report['class_position'])
+                    <div class="metric-value">{{ \App\Services\GradeScale::ordinal($report['class_position']['position']) }}</div>
+                    <div class="metric-caption">of {{ $report['class_position']['of'] }} students in class</div>
+                @else
+                    <div class="metric-value">—</div>
+                    <div class="metric-caption">No exam results recorded</div>
+                @endif
             </td>
         </tr>
+    </table>
+
+    @if(count($report['subjects']) > 0)
+        <h2 class="section-title">Subject results</h2>
+        <table class="data-table subjects-table">
+            <thead>
+                <tr>
+                    <th class="subject">Subject</th>
+                    @foreach($typeColumns as $type => $label)
+                        <th class="type">{{ $label }}</th>
+                    @endforeach
+                    <th class="number">Average</th>
+                    <th class="grade">Grade</th>
+                    <th>Remark</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($report['subjects'] as $subject)
+                    @php
+                        $breakdown = collect($subject['breakdown'])->keyBy('type');
+                    @endphp
+                    <tr>
+                        <td class="subject">
+                            {{ $subject['name'] }}
+                            @if($subject['code'])
+                                <span style="color:#96a69b;font-weight:normal;">({{ $subject['code'] }})</span>
+                            @endif
+                        </td>
+                        @foreach($typeColumns as $type => $label)
+                            <td class="type">
+                                {{ $breakdown->has($type) ? number_format((float) $breakdown[$type]['average_score'], 1).'%' : '—' }}
+                            </td>
+                        @endforeach
+                        <td class="number">{{ number_format((float) $subject['average_score'], 1) }}%</td>
+                        <td class="grade"><span class="grade-badge">{{ $subject['grade'] }}</span></td>
+                        <td class="remark">{{ $subject['remark'] }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    @endif
+
+    @if(count($report['positions']) > 0)
+        <h2 class="section-title">Class positions</h2>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Measure</th>
+                    <th style="text-align: right;">Position</th>
+                    <th style="text-align: right;">Students</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($report['positions'] as $position)
+                    <tr>
+                        <td>
+                            {{ $position['label'] }} position
+                            @if($position['label'] === 'Exam')
+                                <span style="color:#647568;">(class position)</span>
+                            @endif
+                        </td>
+                        <td class="value">{{ \App\Services\GradeScale::ordinal($position['position']) }}</td>
+                        <td class="value">{{ $position['of'] }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+        <p class="note">
+            Positions compare normalised averages within the class. Ties share a position, and the
+            class position is based on exams only.
+        </p>
+    @endif
+
+    <h2 class="section-title">Academic summary</h2>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Measure</th>
+                <th style="text-align: right;">Result</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Assessments recorded</td>
+                <td class="value">{{ $report['academics']['total_assessments'] }}</td>
+            </tr>
+            <tr>
+                <td>Average score (normalised)</td>
+                <td class="value">{{ number_format((float) $report['academics']['average_score'], 1) }}%</td>
+            </tr>
+            <tr>
+                <td>Overall grade</td>
+                <td class="value">{{ $report['academics']['grade'] }} — {{ $report['academics']['remark'] }}</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h2 class="section-title">Grading scale</h2>
+    <table class="scale-table">
+        @foreach(array_chunk($scale, 2) as $row)
+            <tr>
+                @foreach($row as $range)
+                    <td>
+                        <strong style="color:#15231a;">{{ $range['letter'] }}</strong>
+                        {{ $range['min'] }}–{{ $range['max'] }}% · {{ $range['remark'] }}
+                    </td>
+                @endforeach
+                @if(count($row) === 1)
+                    <td></td>
+                @endif
+            </tr>
+        @endforeach
     </table>
 
     <h2 class="section-title">Attendance summary</h2>
@@ -297,26 +483,6 @@
                 <td><strong>Total recorded days</strong></td>
                 <td class="value">{{ $attendance['total_days'] }}</td>
                 <td class="value">100%</td>
-            </tr>
-        </tbody>
-    </table>
-
-    <h2 class="section-title">Academic summary</h2>
-    <table class="data-table">
-        <thead>
-            <tr>
-                <th>Measure</th>
-                <th style="text-align: right;">Result</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td>Assessments recorded</td>
-                <td class="value">{{ $report['academics']['total_assessments'] }}</td>
-            </tr>
-            <tr>
-                <td>Average score (normalised)</td>
-                <td class="value">{{ number_format((float) $report['academics']['average_score'], 1) }}%</td>
             </tr>
         </tbody>
     </table>

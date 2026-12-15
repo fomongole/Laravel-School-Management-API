@@ -9,10 +9,17 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'code', 'address'])]
+#[Fillable(['name', 'code', 'address', 'grading_scale'])]
 class School extends Model
 {
     use HasFactory;
+
+    protected function casts(): array
+    {
+        return [
+            'grading_scale' => 'array',
+        ];
+    }
 
     public function schoolYears(): HasMany
     {

@@ -44,6 +44,7 @@ describe('Admin UI pages', function () {
         '/assessments',
         '/invoices',
         '/reports',
+        '/grading-scale',
     ]);
 
     it('asks for confirmation before signing out', function () {
@@ -75,6 +76,7 @@ describe('Admin UI pages', function () {
         'attendance' => ['/attendance', 'save'],
         'assessments' => ['/assessments', 'saveAssessment'],
         'invoices' => ['/invoices', 'createInvoice'],
+        'grading scale' => ['/grading-scale', 'save'],
     ]);
 
     it('shows accessible inline messages when login fields are empty or malformed', function () {

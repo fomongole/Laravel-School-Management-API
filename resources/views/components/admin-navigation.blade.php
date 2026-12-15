@@ -12,6 +12,7 @@
         ['label' => 'Assessments', 'route' => 'assessments'],
         ['label' => 'Finance', 'route' => 'invoices'],
         ['label' => 'Reports', 'route' => 'reports'],
+        ['label' => 'Grading Scale', 'route' => 'grading-scale'],
     ];
 @endphp
 

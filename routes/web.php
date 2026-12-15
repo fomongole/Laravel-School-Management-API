@@ -31,6 +31,7 @@ Route::middleware('auth')->group(function () {
     Route::livewire('/assessments', 'pages::⚡manage-assessments')->name('assessments');
     Route::livewire('/invoices', 'pages::⚡manage-invoices')->name('invoices');
     Route::livewire('/reports', 'pages::⚡manage-reports')->name('reports');
+    Route::livewire('/grading-scale', 'pages::⚡manage-grading-scale')->name('grading-scale');
     Route::get('/reports/students/{student}/pdf', [ReportController::class, 'studentReportPdf'])
         ->name('reports.students.pdf');
 });
