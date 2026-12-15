@@ -11,6 +11,7 @@ use App\Services\Concerns\EnsuresTenantAccess;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class StudentService
 {
@@ -21,9 +22,13 @@ class StudentService
     public function create(array $data, User $authUser): User
     {
         return DB::transaction(function () use ($data, $authUser) {
-            $schoolId = $authUser->role === UserRole::SUPER_ADMIN
+            $schoolId = (int) ($authUser->role === UserRole::SUPER_ADMIN
                 ? $data['school_id']
-                : $authUser->school_id;
+                : $authUser->school_id);
+
+            // A student is always onboarded with a parent from the same school. Resolve it
+            // first so an invalid link fails before anything is written.
+            $parent = $this->findParentInSchool($data['parent_id'] ?? null, $schoolId);
 
             // 1. Create the User (auth identity). Password is hashed by the User model cast.
             $user = User::create([
@@ -39,13 +44,15 @@ class StudentService
             // school's own sequence, never taken from the request.
             $user->studentProfile()->create([
                 'school_id' => $schoolId,
-                'admission_no' => $this->numbers->next((int) $schoolId, SequenceType::ADMISSION_NO),
+                'admission_no' => $this->numbers->next($schoolId, SequenceType::ADMISSION_NO),
                 'date_of_birth' => $data['date_of_birth'],
-                'guardian_name' => $data['guardian_name'],
-                'guardian_phone' => $data['guardian_phone'],
             ]);
 
-            return $user->load('studentProfile');
+            // 3. Link the parent through the pivot; the guardian contact is the parent's,
+            // so there is no second copy of it on the student profile.
+            $user->parents()->sync([$parent->id]);
+
+            return $user->load(['studentProfile', 'parents.parentProfile']);
         });
     }
 
@@ -54,8 +61,10 @@ class StudentService
      */
     public function getForUser(User $authUser): LengthAwarePaginator
     {
-        // Eager load the profile: the student table renders admission/guardian columns.
-        $query = User::with('studentProfile')->where('role', UserRole::STUDENT)->latest();
+        // Eager load the profile and parent: the table renders admission/guardian columns.
+        $query = User::with(['studentProfile', 'parents.parentProfile'])
+            ->where('role', UserRole::STUDENT)
+            ->latest();
 
         // Multi-tenancy check
         if ($authUser->role !== UserRole::SUPER_ADMIN) {
@@ -76,7 +85,7 @@ class StudentService
             throw (new ModelNotFoundException)->setModel(User::class, [$student->getKey()]);
         }
 
-        return $student->load('studentProfile');
+        return $student->load(['studentProfile', 'parents.parentProfile']);
     }
 
     /**
@@ -110,18 +119,50 @@ class StudentService
             $profileData = [];
 
             // The admission number is issued by the system and stays fixed for the student.
-            foreach (['date_of_birth', 'guardian_name', 'guardian_phone'] as $field) {
-                if (array_key_exists($field, $data)) {
-                    $profileData[$field] = $data[$field];
-                }
+            if (array_key_exists('date_of_birth', $data)) {
+                $profileData['date_of_birth'] = $data['date_of_birth'];
             }
 
             if ($profileData !== [] && $student->studentProfile) {
                 $student->studentProfile->update($profileData);
             }
 
-            return $student->load('studentProfile');
+            // A supplied parent replaces the current link. Omitting it leaves the link alone,
+            // so a partial PATCH never unlinks a student by accident. Re-sending the parent
+            // the student already has is a no-op, which keeps any extra guardians linked
+            // from the parent page intact.
+            if (array_key_exists('parent_id', $data)) {
+                $parent = $this->findParentInSchool($data['parent_id'], (int) $student->school_id);
+
+                if (! $student->parents()->whereKey($parent->id)->exists()) {
+                    $student->parents()->sync([$parent->id]);
+                }
+            }
+
+            return $student->load(['studentProfile', 'parents.parentProfile']);
         });
+    }
+
+    /**
+     * A student may only be linked to a parent of their own school, and the linked user
+     * must actually be a parent. Invalid ids fail with a field error rather than a 404 so
+     * the form can explain the problem without revealing whether the id exists.
+     */
+    private function findParentInSchool(mixed $parentId, int $schoolId): User
+    {
+        $parent = User::query()
+            ->whereKey($parentId)
+            ->where('role', UserRole::PARENT)
+            ->where('school_id', $schoolId)
+            ->first();
+
+        if (! $parent) {
+            throw ValidationException::withMessages([
+                'parent_id' => ['Select a parent from the same school as the student.'],
+            ]);
+        }
+
+        return $parent;
     }
 
     /**

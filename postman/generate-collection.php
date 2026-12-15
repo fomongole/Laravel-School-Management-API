@@ -433,7 +433,18 @@ $collection['item'][] = folder('04 Teachers', 'Create/update/delete a throwaway 
 ]);
 
 /* --------------------------------------------------------------- 05 Students */
-$collection['item'][] = folder('05 Students', 'The list already returns the 20 seeded student users; profiles only exist for students created through this endpoint.', [
+$collection['item'][] = folder('05 Students', 'The list already returns the 20 seeded student users; profiles only exist for students created through this endpoint. A student is onboarded with a parent, so one is created first.', [
+    req('[H] Create parent for student onboarding', 'POST', '/api/parents', [
+        'body' => [
+            'name' => 'QA Student Parent',
+            'email' => 'qa.student.parent.{{$timestamp}}@example.com',
+            'password' => 'Password123',
+            'phone' => '0700000000',
+            'relationship' => 'guardian',
+        ],
+        'expect' => [201],
+        'save' => ['qa_student_parent_id' => 'body.data.id'],
+    ]),
     req('[H] List students', 'GET', '/api/students', [
         'asserts' => ['at least 20' => 'body.meta.total >= 20'],
     ]),
@@ -447,8 +458,7 @@ $collection['item'][] = folder('05 Students', 'The list already returns the 20 s
             'email' => 'qa.student.{{$timestamp}}@example.com',
             'password' => 'Password123',
             'date_of_birth' => '2012-05-10',
-            'guardian_name' => 'QA Guardian',
-            'guardian_phone' => '0700000000',
+            'parent_id' => '{{qa_student_parent_id}}',
         ],
         'expect' => [201],
         'save' => [
@@ -456,7 +466,10 @@ $collection['item'][] = folder('05 Students', 'The list already returns the 20 s
             'qa_student_admission_no' => 'body.data.admission_no',
         ],
         // The number is issued by the school's own sequence, e.g. ADM-2026-0012.
-        'asserts' => ['admission_no issued' => '/^ADM-\\d{4}-\\d{4}$/.test(body.data.admission_no)'],
+        'asserts' => [
+            'admission_no issued' => '/^ADM-\\d{4}-\\d{4}$/.test(body.data.admission_no)',
+            'parent linked' => 'String(body.data.parent.id) === pm.collectionVariables.get(\'qa_student_parent_id\')',
+        ],
     ]),
     req('[V] Admission number is ignored on create', 'POST', '/api/students', [
         'body' => [
@@ -465,8 +478,7 @@ $collection['item'][] = folder('05 Students', 'The list already returns the 20 s
             'password' => 'Password123',
             'admission_no' => 'ADM-HAND-TYPED',
             'date_of_birth' => '2012-05-10',
-            'guardian_name' => 'QA Guardian',
-            'guardian_phone' => '0700000000',
+            'parent_id' => '{{qa_student_parent_id}}',
         ],
         'expect' => [201],
         'asserts' => ['number not taken from body' => "body.data.admission_no !== 'ADM-HAND-TYPED'"],
@@ -481,8 +493,7 @@ $collection['item'][] = folder('05 Students', 'The list already returns the 20 s
             'email' => 'karolann.crona@example.net',
             'password' => 'Password123',
             'date_of_birth' => '2012-05-10',
-            'guardian_name' => 'QA Guardian',
-            'guardian_phone' => '0700000000',
+            'parent_id' => '{{qa_student_parent_id}}',
         ],
         'expect' => [422],
         'asserts' => ['email error' => 'body.errors && body.errors.email !== undefined'],
@@ -493,15 +504,14 @@ $collection['item'][] = folder('05 Students', 'The list already returns the 20 s
             'email' => 'qa.student.future.{{$timestamp}}@example.com',
             'password' => 'Password123',
             'date_of_birth' => '2099-01-01',
-            'guardian_name' => 'QA Guardian',
-            'guardian_phone' => '0700000000',
+            'parent_id' => '{{qa_student_parent_id}}',
         ],
         'expect' => [422],
         'asserts' => ['date_of_birth error' => 'body.errors && body.errors.date_of_birth !== undefined'],
     ]),
-    req('[H] Update student guardian phone', 'PATCH', '/api/students/{{qa_student_id}}', [
-        'body' => ['guardian_phone' => '0711111111'],
-        'asserts' => ['phone updated' => "body.data.guardian_phone === '0711111111'"],
+    req('[H] Update student name', 'PATCH', '/api/students/{{qa_student_id}}', [
+        'body' => ['name' => 'QA Student Renamed'],
+        'asserts' => ['name updated' => "body.data.name === 'QA Student Renamed'"],
     ]),
     req('[R] Teacher cannot create a student', 'POST', '/api/students', [
         'token' => 'teacher_token',

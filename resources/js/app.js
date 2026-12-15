@@ -1,23 +1,86 @@
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('somaAcademicYear', () => ({
+        /** Guards against the synthetic input event below re-entering this handler. */
+        formatting: false,
+
         /**
          * Keep the "YYYY/YYYY" template visible while typing: each digit fills the next
          * dash and the rest stay in place ("2---/----", "2025/----", "2025/2026"). The
-         * caret always follows the last digit so typing and backspace stay predictable,
-         * and the value is pushed back to Livewire through a real input event.
+         * caret follows the digit the user just typed, and the rewritten value is pushed
+         * back to Livewire through a real input event so the bound property stays in sync.
          */
         format(event) {
+            if (this.formatting) {
+                return;
+            }
+
             const input = event.target;
-            const digits = input.value.replace(/\D/g, '').slice(0, 8);
+            const caret = input.selectionStart ?? input.value.length;
+            const digitsBeforeCaret = this.digitsOf(input.value.slice(0, caret)).length;
+
+            this.render(input, this.digitsOf(input.value).slice(0, 8), digitsBeforeCaret, true);
+        },
+
+        /**
+         * The dashes and slash are placeholders, not text. Deleting one of them without
+         * this handler would change nothing (the mask would put it straight back), which
+         * makes the field feel frozen, so Backspace/Delete remove the neighbouring digit.
+         */
+        keydown(event) {
+            const input = event.target;
+
+            if (event.key !== 'Backspace' && event.key !== 'Delete') {
+                return;
+            }
+
+            if (input.selectionStart !== input.selectionEnd) {
+                return;
+            }
+
+            const caret = input.selectionStart ?? input.value.length;
+            const neighbour = input.value[event.key === 'Backspace' ? caret - 1 : caret];
+
+            if (! neighbour || /\d/.test(neighbour)) {
+                return;
+            }
+
+            event.preventDefault();
+
+            const digits = this.digitsOf(input.value);
+            const digitsBeforeCaret = this.digitsOf(input.value.slice(0, caret)).length;
+            const index = event.key === 'Backspace' ? digitsBeforeCaret - 1 : digitsBeforeCaret;
+
+            if (index < 0 || index >= digits.length) {
+                return;
+            }
+
+            const remaining = digits.slice(0, index) + digits.slice(index + 1);
+
+            this.render(input, remaining, index, true);
+        },
+
+        render(input, digits, digitsBeforeCaret, dispatch) {
             const display = this.mask(digits);
 
             if (input.value !== display) {
                 input.value = display;
-                input.dispatchEvent(new Event('input', { bubbles: true }));
+
+                // Pushing the masked value back means Livewire never stores a half
+                // formatted value. The formatting flag stops this event from looping
+                // back into format() while the browser is still handling the keystroke.
+                if (dispatch) {
+                    this.formatting = true;
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                    this.formatting = false;
+                }
             }
 
-            const caret = Math.min(digits.length + (digits.length > 4 ? 1 : 0), display.length);
+            const caret = Math.min(digitsBeforeCaret + (digitsBeforeCaret > 4 ? 1 : 0), display.length);
             input.setSelectionRange(caret, caret);
+        },
+
+        digitsOf(value) {
+            return value.replace(/\D/g, '');
         },
 
         mask(digits) {

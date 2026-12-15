@@ -35,8 +35,15 @@ class UpdateStudentRequest extends FormRequest
 
             // Student Profile Data
             'date_of_birth' => ['sometimes', 'required', 'date', 'before:today'],
-            'guardian_name' => ['sometimes', 'required', 'string', 'max:255'],
-            'guardian_phone' => ['sometimes', 'required', 'string', 'max:20'],
+
+            // Supplying a parent re-links the student; omitting it leaves the link untouched.
+            // The service checks the parent belongs to the student's school.
+            'parent_id' => ['sometimes', 'required', 'integer'],
         ];
+    }
+
+    public function attributes(): array
+    {
+        return ['parent_id' => 'parent'];
     }
 }

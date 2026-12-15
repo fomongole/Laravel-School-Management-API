@@ -4,6 +4,7 @@ use App\Enums\UserRole;
 use App\Livewire\Concerns\HasFormValidationMessages;
 use App\Livewire\Concerns\HasSchoolSelector;
 use App\Models\User;
+use App\Services\ParentService;
 use App\Services\StudentService;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -28,16 +29,34 @@ new #[Layout('layouts.admin')] class extends Component
 
     public $date_of_birth = '';
 
-    public $guardian_name = '';
-
-    public $guardian_phone = '';
+    /** Parent the student belongs to; their contact details are the guardian contact. */
+    public $parent_id = '';
 
     public $editingStudentId = null;
 
     public $confirmingDeletionId = null;
 
+    /**
+     * Parents belong to a school, so picking a new school clears a link from the old one.
+     */
+    public function updatedSchoolId(): void
+    {
+        $this->parent_id = '';
+        $this->resetValidation(['school_id', 'parent_id']);
+    }
+
     protected function rules()
     {
+        $schoolId = $this->schoolIdForValidation(
+            $this->editingStudentId ? User::find($this->editingStudentId)?->school_id : null
+        );
+
+        $parentRule = Rule::exists('users', 'id')->where('role', UserRole::PARENT->value);
+
+        if ($schoolId !== null) {
+            $parentRule->where('school_id', $schoolId);
+        }
+
         // Admission numbers are issued by the school's own sequence, so they are not
         // validated from form input and cannot be edited.
         return [
@@ -47,8 +66,7 @@ new #[Layout('layouts.admin')] class extends Component
                 ? 'nullable|string|min:8|max:255'
                 : 'required|string|min:8|max:255',
             'date_of_birth' => 'required|date',
-            'guardian_name' => 'required|string|max:255',
-            'guardian_phone' => 'required|string|max:32',
+            'parent_id' => ['required', 'integer', $parentRule],
         ] + $this->schoolRules((bool) $this->editingStudentId);
     }
 
@@ -60,8 +78,7 @@ new #[Layout('layouts.admin')] class extends Component
             'email' => 'email address',
             'password' => 'password',
             'date_of_birth' => 'date of birth',
-            'guardian_name' => 'guardian name',
-            'guardian_phone' => 'guardian phone number',
+            'parent_id' => 'parent',
         ];
     }
 
@@ -81,7 +98,7 @@ new #[Layout('layouts.admin')] class extends Component
                 $this->cancelEdit();
             } else {
                 $service->create($this->all(), auth()->user());
-                $this->reset(['name', 'email', 'password', 'date_of_birth', 'guardian_name', 'guardian_phone']);
+                $this->reset(['name', 'email', 'password', 'date_of_birth', 'parent_id']);
                 session()->flash('message', 'Student onboarded successfully.');
             }
         } catch (ValidationException $e) {
@@ -95,7 +112,7 @@ new #[Layout('layouts.admin')] class extends Component
     {
         // Public Livewire methods are callable from the browser: scope the lookup to the
         // tenant so a crafted payload cannot load another school's student into state.
-        $query = User::with('studentProfile');
+        $query = User::with(['studentProfile', 'parents']);
         if (auth()->user()->role !== UserRole::SUPER_ADMIN) {
             $query->where('school_id', auth()->user()->school_id);
         }
@@ -105,14 +122,13 @@ new #[Layout('layouts.admin')] class extends Component
         $this->name = $student->name;
         $this->email = $student->email;
         $this->date_of_birth = $student->studentProfile?->date_of_birth?->format('Y-m-d');
-        $this->guardian_name = $student->studentProfile?->guardian_name;
-        $this->guardian_phone = $student->studentProfile?->guardian_phone;
+        $this->parent_id = (string) ($student->parents->first()?->id ?? '');
         $this->password = ''; // Reset password field
     }
 
     public function cancelEdit()
     {
-        $this->reset(['editingStudentId', 'editingAdmissionNo', 'name', 'email', 'password', 'date_of_birth', 'guardian_name', 'guardian_phone']);
+        $this->reset(['editingStudentId', 'editingAdmissionNo', 'name', 'email', 'password', 'date_of_birth', 'parent_id']);
         $this->resetValidation();
     }
 
@@ -133,11 +149,19 @@ new #[Layout('layouts.admin')] class extends Component
         session()->flash('message', 'Student deleted.');
     }
 
-    public function render(StudentService $service)
+    public function render(StudentService $service, ParentService $parentService)
     {
+        // Parents follow the student's school: a super-admin picks the school first,
+        // everyone else already belongs to one. Keeping the picker empty until then
+        // avoids offering another school's parents.
+        $schoolId = $this->schoolIdForValidation(
+            $this->editingStudentId ? User::find($this->editingStudentId)?->school_id : null
+        );
+
         return $this->view([
             'students' => $service->getForUser(auth()->user()),
             'schools' => $this->availableSchools(),
+            'parents' => $schoolId === null ? collect() : $parentService->getOptions(auth()->user(), $schoolId),
         ]);
     }
 };

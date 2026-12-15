@@ -109,8 +109,11 @@ describe('Student update and delete', function () {
         $student = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
         $student->studentProfile()->create([
             'school_id' => $school->id, 'admission_no' => 'ADM-1',
-            'date_of_birth' => '2010-01-01', 'guardian_name' => 'G', 'guardian_phone' => '1',
+            'date_of_birth' => '2010-01-01',
         ]);
+        $firstParent = parentForSchool($school);
+        $secondParent = parentForSchool($school);
+        $student->parents()->attach($firstParent->id);
         $originalPassword = $student->password;
 
         app(StudentService::class)->update($student, [
@@ -118,14 +121,13 @@ describe('Student update and delete', function () {
             'email' => $student->email,
             'admission_no' => 'ADM-1',
             'date_of_birth' => '2010-01-01',
-            'guardian_name' => 'G2',
-            'guardian_phone' => '2',
+            'parent_id' => $secondParent->id,
         ], $admin);
 
         $student->refresh();
         expect($student->name)->toBe('Renamed')
             ->and($student->password)->toBe($originalPassword)
-            ->and($student->studentProfile->guardian_name)->toBe('G2');
+            ->and($student->parents()->pluck('users.id')->all())->toBe([$secondParent->id]);
     });
 
     it('hides a cross-tenant update behind a 404 (not a fatal)', function () {
@@ -136,7 +138,7 @@ describe('Student update and delete', function () {
 
         expect(fn () => app(StudentService::class)->update($student, [
             'name' => 'X', 'email' => $student->email, 'admission_no' => 'A',
-            'date_of_birth' => '2010-01-01', 'guardian_name' => 'G', 'guardian_phone' => '1',
+            'date_of_birth' => '2010-01-01',
         ], $otherAdmin))->toThrow(ModelNotFoundException::class);
     });
 
@@ -234,8 +236,7 @@ describe('Finance hardening', function () {
                 'email' => "student{$i}@example.com",
                 'password' => 'Password123!',
                 'date_of_birth' => '2010-01-01',
-                'guardian_name' => 'G',
-                'guardian_phone' => '1',
+                'parent_id' => parentForSchool($school)->id,
             ])->assertStatus(201);
         }
 

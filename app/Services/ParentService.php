@@ -8,6 +8,7 @@ use App\Enums\UserRole;
 use App\Models\User;
 use App\Services\Concerns\EnsuresTenantAccess;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -87,6 +88,25 @@ class ParentService
         }
 
         return $query->paginate(10);
+    }
+
+    /**
+     * Parents offered in pickers: every parent for a super-admin (narrowed to the school
+     * they are creating for, when one is selected), otherwise only their own school's.
+     *
+     * @return Collection<int, User>
+     */
+    public function getOptions(User $authUser, ?int $schoolId = null): Collection
+    {
+        $query = User::query()->with('parentProfile')->where('role', UserRole::PARENT)->orderBy('name');
+
+        if ($authUser->role === UserRole::SUPER_ADMIN) {
+            $query->when($schoolId !== null, fn ($query) => $query->where('school_id', $schoolId));
+        } else {
+            $query->where('school_id', $authUser->school_id);
+        }
+
+        return $query->get();
     }
 
     /**

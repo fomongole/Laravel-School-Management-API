@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\UserRole;
 use App\Livewire\Concerns\HasFormValidationMessages;
 use App\Livewire\Concerns\HasSchoolSelector;
 use App\Models\User;

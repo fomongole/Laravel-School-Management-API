@@ -2918,7 +2918,7 @@
         },
         {
             "name": "05 Students",
-            "description": "The list already returns the 20 seeded student users; profiles only exist for students created through this endpoint.",
+            "description": "The list already returns the 20 seeded student users; profiles only exist for students created through this endpoint. A student is onboarded with a parent, so one is created first.",
             "auth": {
                 "type": "bearer",
                 "bearer": [
@@ -2930,6 +2930,64 @@
                 ]
             },
             "item": [
+                {
+                    "name": "[H] Create parent for student onboarding",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "pm.test(\"201 response\", () => pm.response.to.have.status(201));",
+                                    "if (body.data.id !== undefined) pm.collectionVariables.set('qa_student_parent_id', String(body.data.id));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{admin1_token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/parents",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "parents"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"QA Student Parent\",\n    \"email\": \"qa.student.parent.{{$timestamp}}@example.com\",\n    \"password\": \"Password123\",\n    \"phone\": \"0700000000\",\n    \"relationship\": \"guardian\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
                 {
                     "name": "[H] List students",
                     "event": [
@@ -3078,7 +3136,8 @@
                                     "pm.test(\"201 response\", () => pm.response.to.have.status(201));",
                                     "if (body.data.id !== undefined) pm.collectionVariables.set('qa_student_id', String(body.data.id));",
                                     "if (body.data.admission_no !== undefined) pm.collectionVariables.set('qa_student_admission_no', String(body.data.admission_no));",
-                                    "pm.test(\"admission_no issued\", () => pm.expect(/^ADM-\\d{4}-\\d{4}$/.test(body.data.admission_no)).to.be.true);"
+                                    "pm.test(\"admission_no issued\", () => pm.expect(/^ADM-\\d{4}-\\d{4}$/.test(body.data.admission_no)).to.be.true);",
+                                    "pm.test(\"parent linked\", () => pm.expect(String(body.data.parent.id) === pm.collectionVariables.get('qa_student_parent_id')).to.be.true);"
                                 ]
                             }
                         }
@@ -3117,7 +3176,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"name\": \"QA Student\",\n    \"email\": \"qa.student.{{$timestamp}}@example.com\",\n    \"password\": \"Password123\",\n    \"date_of_birth\": \"2012-05-10\",\n    \"guardian_name\": \"QA Guardian\",\n    \"guardian_phone\": \"0700000000\"\n}",
+                            "raw": "{\n    \"name\": \"QA Student\",\n    \"email\": \"qa.student.{{$timestamp}}@example.com\",\n    \"password\": \"Password123\",\n    \"date_of_birth\": \"2012-05-10\",\n    \"parent_id\": \"{{qa_student_parent_id}}\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -3175,7 +3234,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"name\": \"QA Student Hand Numbered\",\n    \"email\": \"qa.student.hand.{{$timestamp}}@example.com\",\n    \"password\": \"Password123\",\n    \"admission_no\": \"ADM-HAND-TYPED\",\n    \"date_of_birth\": \"2012-05-10\",\n    \"guardian_name\": \"QA Guardian\",\n    \"guardian_phone\": \"0700000000\"\n}",
+                            "raw": "{\n    \"name\": \"QA Student Hand Numbered\",\n    \"email\": \"qa.student.hand.{{$timestamp}}@example.com\",\n    \"password\": \"Password123\",\n    \"admission_no\": \"ADM-HAND-TYPED\",\n    \"date_of_birth\": \"2012-05-10\",\n    \"parent_id\": \"{{qa_student_parent_id}}\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -3292,7 +3351,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"name\": \"QA Student Dup\",\n    \"email\": \"karolann.crona@example.net\",\n    \"password\": \"Password123\",\n    \"date_of_birth\": \"2012-05-10\",\n    \"guardian_name\": \"QA Guardian\",\n    \"guardian_phone\": \"0700000000\"\n}",
+                            "raw": "{\n    \"name\": \"QA Student Dup\",\n    \"email\": \"karolann.crona@example.net\",\n    \"password\": \"Password123\",\n    \"date_of_birth\": \"2012-05-10\",\n    \"parent_id\": \"{{qa_student_parent_id}}\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -3350,7 +3409,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"name\": \"QA Student Future\",\n    \"email\": \"qa.student.future.{{$timestamp}}@example.com\",\n    \"password\": \"Password123\",\n    \"date_of_birth\": \"2099-01-01\",\n    \"guardian_name\": \"QA Guardian\",\n    \"guardian_phone\": \"0700000000\"\n}",
+                            "raw": "{\n    \"name\": \"QA Student Future\",\n    \"email\": \"qa.student.future.{{$timestamp}}@example.com\",\n    \"password\": \"Password123\",\n    \"date_of_birth\": \"2099-01-01\",\n    \"parent_id\": \"{{qa_student_parent_id}}\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -3360,7 +3419,7 @@
                     }
                 },
                 {
-                    "name": "[H] Update student guardian phone",
+                    "name": "[H] Update student name",
                     "event": [
                         {
                             "listen": "test",
@@ -3369,7 +3428,7 @@
                                 "exec": [
                                     "const body = pm.response.json();",
                                     "pm.test(\"200 response\", () => pm.response.to.have.status(200));",
-                                    "pm.test(\"phone updated\", () => pm.expect(body.data.guardian_phone === '0711111111').to.be.true);"
+                                    "pm.test(\"name updated\", () => pm.expect(body.data.name === 'QA Student Renamed').to.be.true);"
                                 ]
                             }
                         }
@@ -3409,7 +3468,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"guardian_phone\": \"0711111111\"\n}",
+                            "raw": "{\n    \"name\": \"QA Student Renamed\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"

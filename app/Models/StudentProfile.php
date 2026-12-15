@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['user_id', 'school_id', 'admission_no', 'date_of_birth', 'guardian_name', 'guardian_phone'])]
+#[Fillable(['user_id', 'school_id', 'admission_no', 'date_of_birth'])]
 class StudentProfile extends Model
 {
     use HasFactory;

@@ -35,12 +35,14 @@ class TeacherService
             ]);
 
             // 2. Create the Teacher Profile in the same transaction. The employee number is
-            // issued by the school's own sequence, never taken from the request.
+            // issued by the school's own sequence, never taken from the request. Optional
+            // fields arrive as empty strings from HTML forms, which MySQL rejects for dates,
+            // so they are stored as null.
             $user->teacherProfile()->create([
                 'school_id' => $schoolId,
                 'employee_no' => $this->numbers->next((int) $schoolId, SequenceType::EMPLOYEE_NO),
-                'hire_date' => $data['hire_date'] ?? null,
-                'qualification' => $data['qualification'] ?? null,
+                'hire_date' => $this->blankToNull($data['hire_date'] ?? null),
+                'qualification' => $this->blankToNull($data['qualification'] ?? null),
             ]);
 
             return $user->load('teacherProfile');
@@ -106,7 +108,7 @@ class TeacherService
             // The employee number is issued by the system and stays fixed for the teacher.
             foreach (['hire_date', 'qualification'] as $field) {
                 if (array_key_exists($field, $data)) {
-                    $profileData[$field] = $data[$field];
+                    $profileData[$field] = $this->blankToNull($data[$field]);
                 }
             }
 
@@ -116,6 +118,15 @@ class TeacherService
 
             return $teacher->load('teacherProfile');
         });
+    }
+
+    /**
+     * Treat an untouched form field as "no value". MySQL rejects '' for date columns and
+     * an empty string is not the same thing as "not provided" for nullable data.
+     */
+    private function blankToNull(mixed $value): mixed
+    {
+        return $value === '' || $value === null ? null : $value;
     }
 
     /**

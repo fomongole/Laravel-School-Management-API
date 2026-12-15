@@ -1,5 +1,8 @@
 <?php
 
+use App\Enums\UserRole;
+use App\Models\School;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -47,4 +50,23 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+/**
+ * A parent account (with profile) in the given school, so a student can be linked to
+ * one. Students are onboarded with a parent, mirroring what the admin form requires.
+ */
+function parentForSchool(School $school, array $attributes = []): User
+{
+    $parent = User::factory()->create($attributes + [
+        'school_id' => $school->id,
+        'role' => UserRole::PARENT,
+    ]);
+
+    $parent->parentProfile()->create([
+        'school_id' => $school->id,
+        'phone' => '0700000000',
+    ]);
+
+    return $parent;
 }

@@ -43,7 +43,9 @@ it('saves a custom grading scale for the admin school', function () {
         ->assertHasNoErrors()
         ->assertSee('Grading scale updated for Green Valley School.');
 
-    expect($this->school->fresh()->grading_scale)->toBe([
+    // JSON object keys are unordered: MySQL returns them sorted (min, letter, remark),
+    // SQLite keeps the written order. Compare values, not key order.
+    expect($this->school->fresh()->grading_scale)->toEqual([
         ['letter' => 'P', 'min' => 50, 'remark' => 'Pass'],
         ['letter' => 'F', 'min' => 0, 'remark' => 'Fail'],
     ]);
@@ -60,7 +62,7 @@ it('orders a saved scale from the highest grade to the lowest', function () {
         ->call('save')
         ->assertHasNoErrors();
 
-    expect($this->school->fresh()->grading_scale)->toBe([
+    expect($this->school->fresh()->grading_scale)->toEqual([
         ['letter' => 'P', 'min' => 50, 'remark' => 'Pass'],
         ['letter' => 'F', 'min' => 0, 'remark' => 'Fail'],
     ]);
@@ -135,7 +137,7 @@ it('lets a super admin configure any school', function () {
         ->call('save')
         ->assertHasNoErrors();
 
-    expect($otherSchool->fresh()->grading_scale)->toBe([
+    expect($otherSchool->fresh()->grading_scale)->toEqual([
         ['letter' => 'A', 'min' => 70, 'remark' => 'Great'],
         ['letter' => 'E', 'min' => 0, 'remark' => 'Fail'],
     ])
@@ -199,7 +201,7 @@ it('asks for confirmation before removing a grade row', function () {
 
     $component->call('save')->assertHasNoErrors();
 
-    expect($this->school->fresh()->grading_scale)->toBe([
+    expect($this->school->fresh()->grading_scale)->toEqual([
         ['letter' => 'F', 'min' => 0, 'remark' => 'Fail'],
     ]);
 });

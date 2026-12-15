@@ -38,8 +38,6 @@ describe('Student report PDF', function () {
             'school_id' => $this->school->id,
             'admission_no' => 'ADM-PDF-1',
             'date_of_birth' => '2010-01-01',
-            'guardian_name' => 'Guardian',
-            'guardian_phone' => '0700',
         ]);
 
         Enrollment::create([

@@ -34,8 +34,16 @@ class StoreStudentRequest extends FormRequest
 
             // Student Profile Data
             'date_of_birth' => ['required', 'date', 'before:today'],
-            'guardian_name' => ['required', 'string', 'max:255'],
-            'guardian_phone' => ['required', 'string', 'max:20'],
+
+            // A student is always onboarded with a parent of the same school. The service
+            // checks that the id belongs to a parent of that school, so a cross-tenant id
+            // gets the same message as any other invalid parent.
+            'parent_id' => ['required', 'integer'],
         ];
+    }
+
+    public function attributes(): array
+    {
+        return ['parent_id' => 'parent'];
     }
 }

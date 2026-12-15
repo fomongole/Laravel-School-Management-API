@@ -14,6 +14,7 @@ describe('Student Onboarding API', function () {
 
         $school = School::factory()->create();
         $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $parent = parentForSchool($school, ['name' => 'Mr. Student']);
 
         // The admission number is issued by the school's sequence, not supplied by the client.
         $payload = [
@@ -21,8 +22,7 @@ describe('Student Onboarding API', function () {
             'email' => 'john@student.com',
             'password' => 'Password123!',
             'date_of_birth' => '2010-05-15',
-            'guardian_name' => 'Mr. Student',
-            'guardian_phone' => '+1234567890',
+            'parent_id' => $parent->id,
         ];
 
         $response = $this->actingAs($admin, 'sanctum')
@@ -31,16 +31,21 @@ describe('Student Onboarding API', function () {
         $response->assertStatus(201)
             ->assertJsonPath('data.name', 'John Student')
             ->assertJsonPath('data.admission_no', 'ADM-2026-0001')
+            ->assertJsonPath('data.parent.id', $parent->id)
+            ->assertJsonPath('data.parent.phone', '0700000000')
             ->assertJsonPath('data.role', UserRole::STUDENT->value);
 
-        // Prove both tables were updated
+        // Prove both tables were updated and the parent link was created.
         $this->assertDatabaseHas('users', [
             'email' => 'john@student.com',
             'role' => UserRole::STUDENT->value,
         ]);
         $this->assertDatabaseHas('student_profiles', [
             'admission_no' => 'ADM-2026-0001',
-            'guardian_name' => 'Mr. Student',
+        ]);
+        $this->assertDatabaseHas('parent_student', [
+            'parent_id' => $parent->id,
+            'student_id' => User::where('email', 'john@student.com')->sole()->id,
         ]);
     });
 
@@ -49,6 +54,7 @@ describe('Student Onboarding API', function () {
 
         $school = School::factory()->create();
         $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $parent = parentForSchool($school);
 
         $this->actingAs($admin, 'sanctum')
             ->postJson('/api/students', [
@@ -57,13 +63,67 @@ describe('Student Onboarding API', function () {
                 'password' => 'Password123!',
                 'admission_no' => 'ADM-HAND-TYPED',
                 'date_of_birth' => '2010-05-15',
-                'guardian_name' => 'Mrs. Student',
-                'guardian_phone' => '+1234567890',
+                'parent_id' => $parent->id,
             ])
             ->assertStatus(201)
             ->assertJsonPath('data.admission_no', 'ADM-2026-0001');
 
         $this->assertDatabaseMissing('student_profiles', ['admission_no' => 'ADM-HAND-TYPED']);
+    });
+
+    it('requires a parent when onboarding a student', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->postJson('/api/students', [
+                'name' => 'No Parent',
+                'email' => 'no-parent@student.com',
+                'password' => 'Password123!',
+                'date_of_birth' => '2010-05-15',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['parent_id' => 'The parent field is required.']);
+
+        $this->assertDatabaseMissing('users', ['email' => 'no-parent@student.com']);
+    });
+
+    it('returns 422 for a parent from another school', function () {
+        $school = School::factory()->create();
+        $otherSchool = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $foreignParent = parentForSchool($otherSchool);
+
+        $this->actingAs($admin, 'sanctum')
+            ->postJson('/api/students', [
+                'name' => 'Cross Tenant',
+                'email' => 'cross-tenant@student.com',
+                'password' => 'Password123!',
+                'date_of_birth' => '2010-05-15',
+                'parent_id' => $foreignParent->id,
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['parent_id' => 'Select a parent from the same school as the student.']);
+
+        $this->assertDatabaseMissing('users', ['email' => 'cross-tenant@student.com']);
+        $this->assertDatabaseMissing('parent_student', ['parent_id' => $foreignParent->id]);
+    });
+
+    it('returns 422 when the linked user is not a parent', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $teacher = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::TEACHER]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->postJson('/api/students', [
+                'name' => 'Teacher Parent',
+                'email' => 'teacher-parent@student.com',
+                'password' => 'Password123!',
+                'date_of_birth' => '2010-05-15',
+                'parent_id' => $teacher->id,
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['parent_id' => 'Select a parent from the same school as the student.']);
     });
 
     it('numbers students sequentially within a school and independently of other schools', function () {
@@ -72,16 +132,16 @@ describe('Student Onboarding API', function () {
         $firstSchool = School::factory()->create();
         $secondSchool = School::factory()->create();
         $admin = User::factory()->create(['school_id' => $firstSchool->id, 'role' => UserRole::ADMIN]);
+        $parent = parentForSchool($firstSchool);
 
-        $admissionNumbers = collect(range(1, 3))->map(function (int $i) use ($admin) {
+        $admissionNumbers = collect(range(1, 3))->map(function (int $i) use ($admin, $parent) {
             return $this->actingAs($admin, 'sanctum')
                 ->postJson('/api/students', [
                     'name' => "Student {$i}",
                     'email' => "student{$i}@example.com",
                     'password' => 'Password123!',
                     'date_of_birth' => '2010-01-01',
-                    'guardian_name' => 'G',
-                    'guardian_phone' => '1',
+                    'parent_id' => $parent->id,
                 ])
                 ->assertStatus(201)
                 ->json('data.admission_no');
@@ -147,8 +207,6 @@ describe('Student Onboarding API', function () {
             'school_id' => $school->id,
             'admission_no' => 'ADM-OLD',
             'date_of_birth' => '2010-01-01',
-            'guardian_name' => 'Guardian',
-            'guardian_phone' => '0700000000',
         ]);
 
         $this->actingAs($admin, 'sanctum')
@@ -161,6 +219,42 @@ describe('Student Onboarding API', function () {
         $this->assertDatabaseHas('users', ['id' => $student->id, 'name' => 'New Name', 'email' => 'old@student.com']);
     });
 
+    it('relinks a student when a new parent is supplied', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $firstParent = parentForSchool($school);
+        $secondParent = parentForSchool($school);
+        $student = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
+        $student->parents()->attach($firstParent->id);
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/students/{$student->id}", ['parent_id' => $secondParent->id])
+            ->assertStatus(200)
+            ->assertJsonPath('data.parent.id', $secondParent->id);
+
+        $this->assertDatabaseMissing('parent_student', ['student_id' => $student->id, 'parent_id' => $firstParent->id]);
+        $this->assertDatabaseHas('parent_student', ['student_id' => $student->id, 'parent_id' => $secondParent->id]);
+    });
+
+    it('keeps a second linked guardian when the form parent is re-sent', function () {
+        $school = School::factory()->create();
+        $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
+        $formParent = parentForSchool($school);
+        $secondGuardian = parentForSchool($school);
+        $student = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::STUDENT]);
+        $student->parents()->attach([$formParent->id, $secondGuardian->id]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/students/{$student->id}", [
+                'parent_id' => $formParent->id,
+                'name' => 'Same Parent',
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('data.name', 'Same Parent');
+
+        $this->assertDatabaseHas('parent_student', ['student_id' => $student->id, 'parent_id' => $secondGuardian->id]);
+    });
+
     it('keeps the system-generated admission number when a patch tries to change it', function () {
         $school = School::factory()->create();
         $admin = User::factory()->create(['school_id' => $school->id, 'role' => UserRole::ADMIN]);
@@ -169,8 +263,6 @@ describe('Student Onboarding API', function () {
             'school_id' => $school->id,
             'admission_no' => 'ADM-2026-0007',
             'date_of_birth' => '2010-01-01',
-            'guardian_name' => 'Guardian',
-            'guardian_phone' => '0700000000',
         ]);
 
         $this->actingAs($admin, 'sanctum')

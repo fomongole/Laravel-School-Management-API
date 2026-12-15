@@ -17,12 +17,13 @@
                     <div>
                         <label for="student-school" class="block text-sm font-medium text-gray-700 soma-required">School</label>
                         <livewire:searchable-select
-                            wire:model="school_id"
+                            wire:model.live="school_id"
                             :options="$schools"
                             :required="true"
                             input-id="student-school"
                             placeholder="Search schools..."
                             :invalid="$errors->has('school_id')"
+                            :live="true"
                             :key="'student-school-select-'.$errors->has('school_id')"
                         />
                         <x-field-error field="school_id" id="student-school-error" />
@@ -65,17 +66,20 @@
                     <x-field-error field="date_of_birth" id="student-date-of-birth-error" />
                 </div>
             </div>
-            <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label for="student-guardian-name" class="block text-sm font-medium text-gray-700 soma-required">Guardian Name</label>
-                    <input id="student-guardian-name" type="text" wire:model="guardian_name" aria-required="true" @if ($errors->has('guardian_name')) aria-invalid="true" aria-describedby="student-guardian-name-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
-                    <x-field-error field="guardian_name" id="student-guardian-name-error" />
-                </div>
-                <div>
-                    <label for="student-guardian-phone" class="block text-sm font-medium text-gray-700 soma-required">Guardian Phone</label>
-                    <input id="student-guardian-phone" type="text" wire:model="guardian_phone" aria-required="true" @if ($errors->has('guardian_phone')) aria-invalid="true" aria-describedby="student-guardian-phone-error" @endif class="mt-1 block w-full rounded-md border-gray-300 text-sm">
-                    <x-field-error field="guardian_phone" id="student-guardian-phone-error" />
-                </div>
+            <div>
+                <label for="student-parent" class="block text-sm font-medium text-gray-700 soma-required">Parent / Guardian</label>
+                <livewire:searchable-select
+                    wire:model="parent_id"
+                    :options="$parents"
+                    :required="true"
+                    option-description="parentProfile.phone"
+                    input-id="student-parent"
+                    placeholder="{{ $parents->isEmpty() ? (auth()->user()->role === \App\Enums\UserRole::SUPER_ADMIN && $school_id === '' ? 'Select a school first' : 'No parents in this school yet') : 'Search parents...' }}"
+                    :invalid="$errors->has('parent_id')"
+                    :key="'student-parent-select-'.$school_id.'-'.$editingStudentId.'-'.$errors->has('parent_id')"
+                />
+                <p class="mt-1 text-xs text-gray-500">The student's guardian contact comes from this parent. <a href="{{ route('parents') }}" class="underline">Onboard a parent first</a> if the list is empty.</p>
+                <x-field-error field="parent_id" id="student-parent-error" />
             </div>
 
             <button type="submit" class="w-full bg-indigo-600 text-white py-2 rounded-md hover:bg-indigo-700 text-sm font-medium">
@@ -99,6 +103,7 @@
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="text-sm font-medium text-gray-900">{{ $student->name }}</div>
                             <div class="text-sm text-gray-500">{{ $student->email }}</div>
+                            <div class="text-xs text-gray-400">Parent: {{ $student->parents->first()?->name ?? 'not linked' }}</div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ $student->studentProfile?->admission_no ?? 'N/A' }}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">

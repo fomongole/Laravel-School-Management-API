@@ -110,7 +110,7 @@ describe('Admin UI pages', function () {
             ->assertHasErrors($fields);
     })->with([
         'school years' => ['pages::⚡manage-school-years', 'save', ['name' => 'required', 'start_date' => 'required', 'end_date' => 'required']],
-        'students' => ['pages::⚡manage-students', 'save', ['name' => 'required', 'email' => 'required', 'password' => 'required']],
+        'students' => ['pages::⚡manage-students', 'save', ['name' => 'required', 'email' => 'required', 'password' => 'required', 'parent_id' => 'required']],
         'teachers' => ['pages::⚡manage-teachers', 'save', ['name' => 'required', 'email' => 'required', 'password' => 'required']],
         'parents' => ['pages::⚡manage-parents', 'save', ['name' => 'required', 'email' => 'required', 'password' => 'required']],
         'classes' => ['pages::⚡manage-classes', 'save', ['school_year_id' => 'required', 'name' => 'required']],
@@ -200,8 +200,6 @@ describe('Admin UI pages', function () {
             'school_id' => $this->school->id,
             'admission_no' => 'ADM-UI-1',
             'date_of_birth' => '2010-01-01',
-            'guardian_name' => 'Guardian',
-            'guardian_phone' => '0700',
         ]);
 
         Enrollment::create([
@@ -324,14 +322,15 @@ describe('Super admin creation forms', function () {
 
         $this->actingAs($this->superAdmin);
 
+        $parent = parentForSchool($this->school);
+
         Livewire::test('pages::⚡manage-students')
             ->set('school_id', (string) $this->school->id)
             ->set('name', 'Jane Student')
             ->set('email', 'jane@example.com')
             ->set('password', 'Password123!')
             ->set('date_of_birth', '2010-05-15')
-            ->set('guardian_name', 'Guardian')
-            ->set('guardian_phone', '+1234567890')
+            ->set('parent_id', (string) $parent->id)
             ->call('save')
             ->assertHasNoErrors();
 
@@ -342,6 +341,10 @@ describe('Super admin creation forms', function () {
             'user_id' => $student->id,
             'school_id' => $this->school->id,
             'admission_no' => 'ADM-2026-0001',
+        ]);
+        $this->assertDatabaseHas('parent_student', [
+            'parent_id' => $parent->id,
+            'student_id' => $student->id,
         ]);
     });
 
@@ -430,8 +433,6 @@ describe('Super admin creation forms', function () {
             ->set('email', 'jane@example.com')
             ->set('password', 'Password123!')
             ->set('date_of_birth', '2010-05-15')
-            ->set('guardian_name', 'Guardian')
-            ->set('guardian_phone', '+1234567890')
             ->call('save')
             ->assertHasErrors(['school_id' => 'required'])
             ->assertSee('Please complete the school field.');
@@ -446,13 +447,14 @@ describe('Super admin creation forms', function () {
         ]);
         $this->actingAs($admin);
 
+        $parent = parentForSchool($this->school);
+
         Livewire::test('pages::⚡manage-students')
             ->set('name', 'Tenant Student')
             ->set('email', 'tenant@example.com')
             ->set('password', 'Password123!')
             ->set('date_of_birth', '2010-05-15')
-            ->set('guardian_name', 'Guardian')
-            ->set('guardian_phone', '+1234567890')
+            ->set('parent_id', (string) $parent->id)
             ->call('save')
             ->assertHasNoErrors();
 
@@ -534,6 +536,58 @@ describe('Picker options', function () {
             ->set('school_id', (string) $this->firstSchool->id)
             ->assertSee('First School Student')
             ->assertDontSee('Second School Student');
+    });
+
+    it('offers only the picked school\'s parents when onboarding a student', function () {
+        parentForSchool($this->firstSchool, ['name' => 'First School Parent']);
+        parentForSchool($this->secondSchool, ['name' => 'Second School Parent']);
+
+        $this->actingAs($this->superAdmin);
+
+        $component = Livewire::test('pages::⚡manage-students')
+            ->set('school_id', (string) $this->firstSchool->id);
+
+        $component->assertSee('First School Parent')
+            ->assertDontSee('Second School Parent');
+
+        $component->set('school_id', (string) $this->secondSchool->id)
+            ->assertSee('Second School Parent')
+            ->assertDontSee('First School Parent');
+    });
+
+    it('offers no parents to a super admin before a school is picked', function () {
+        parentForSchool($this->firstSchool, ['name' => 'First School Parent']);
+
+        $this->actingAs($this->superAdmin);
+
+        Livewire::test('pages::⚡manage-students')
+            ->assertDontSee('First School Parent')
+            ->assertSee('Select a school first');
+    });
+
+    it('loads the linked parent when editing a student', function () {
+        $admin = User::factory()->create([
+            'school_id' => $this->firstSchool->id,
+            'role' => UserRole::ADMIN,
+        ]);
+        $parent = parentForSchool($this->firstSchool);
+        $student = User::factory()->create([
+            'school_id' => $this->firstSchool->id,
+            'role' => UserRole::STUDENT,
+        ]);
+        $student->studentProfile()->create([
+            'school_id' => $this->firstSchool->id,
+            'admission_no' => 'ADM-EDIT-1',
+            'date_of_birth' => '2010-01-01',
+        ]);
+        $student->parents()->attach($parent->id);
+
+        $this->actingAs($admin);
+
+        Livewire::test('pages::⚡manage-students')
+            ->call('edit', $student->id)
+            ->assertSet('parent_id', (string) $parent->id)
+            ->assertSee($parent->name);
     });
 
     it('scopes enrollment years and classes to the selected student\'s school', function () {
